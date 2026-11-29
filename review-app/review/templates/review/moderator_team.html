@@ -1,0 +1,71 @@
+{% extends "review/base.html" %}
+{% block title %}Avaliadores{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Avaliadores</h1></div>
+
+{% if link %}
+  <section class="card team-link" role="status" aria-live="polite">
+    <h2>{% if link.kind == "convite" %}Convite para {{ link.label }}{% else %}Redefinição de senha · {{ link.label }}{% endif %}</h2>
+    <p class="muted">Copie e envie agora: o link aparece só esta vez, vale 7 dias e funciona uma única vez.</p>
+    <div class="team-link-row">
+      <input type="text" readonly value="{{ link.url }}" aria-label="Link" id="team-link-url" data-select-on-focus>
+      <button type="button" class="btn" data-copy-target="team-link-url">Copiar link</button>
+    </div>
+  </section>
+{% endif %}
+
+<div class="team-grid">
+  {% for slot in slots %}
+    <section class="card team-slot" aria-labelledby="slot-{{ slot.letter }}">
+      <div class="team-slot-head">
+        <span class="pane-letter">{{ slot.letter }}</span>
+        <h2 id="slot-{{ slot.letter }}">{{ slot.label }}</h2>
+        {% if slot.user %}<span class="badge ok">Ativo</span>{% else %}<span class="badge">Vaga livre</span>{% endif %}
+      </div>
+
+      {% if slot.user %}
+        <dl class="team-facts">
+          <dt>Nome</dt><dd>{{ slot.user.get_full_name|default:"—" }}</dd>
+          <dt>Usuário</dt><dd class="mono">{{ slot.user.username }}</dd>
+          <dt>Último acesso</dt><dd>{{ slot.user.last_login|date:"d/m/Y H:i"|default:"nunca" }}</dd>
+          <dt>Cenários avaliados</dt><dd>{{ slot.user.done }} de 140</dd>
+        </dl>
+        <div class="team-actions">
+          <form method="post" action="{% url 'moderator_team_reset' slot.user.pk %}">{% csrf_token %}<button class="btn secondary small">Gerar link de nova senha</button></form>
+          <details class="team-danger">
+            <summary>Suspender acesso</summary>
+            <form method="post" action="{% url 'moderator_team_access' slot.user.pk %}">{% csrf_token %}
+              <input type="hidden" name="action" value="suspender">
+              <label class="team-confirm"><input type="checkbox" name="confirm" value="1" required> Confirmo: {{ slot.user.username }} perde o acesso e a vaga fica livre para outra pessoa.</label>
+              <button class="btn small danger">Suspender</button>
+            </form>
+          </details>
+        </div>
+      {% else %}
+        <p class="muted">Gere um convite e envie o link para a pessoa que vai ocupar esta vaga. Ela escolhe o próprio usuário e senha.</p>
+        <form method="post" action="{% url 'moderator_team_invite' %}">{% csrf_token %}<input type="hidden" name="role" value="{{ slot.role }}"><button class="btn">Gerar convite</button></form>
+      {% endif %}
+
+      {% if slot.invites %}
+        <h3 class="team-sub">Convites pendentes</h3>
+        <ul class="team-list">
+          {% for invite in slot.invites %}
+            <li><span>Gerado em {{ invite.created_at|date:"d/m H:i" }} · vale até {{ invite.expires_at|date:"d/m H:i" }}</span>
+              <form method="post" action="{% url 'moderator_team_cancel' invite.pk %}">{% csrf_token %}<button class="btn ghost small">Cancelar</button></form></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if slot.former %}
+        <h3 class="team-sub">Acessos suspensos</h3>
+        <ul class="team-list">
+          {% for user in slot.former %}
+            <li><span class="mono">{{ user.username }}</span>
+              {% if not slot.user %}<form method="post" action="{% url 'moderator_team_access' user.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reativar"><button class="btn ghost small">Reativar</button></form>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

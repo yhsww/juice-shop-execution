@@ -1,0 +1,16 @@
+{% if step.response %}<div class="step-observed"><span class="step-label">Comportamento observado</span>{{ step.response }}</div>{% endif %}
+{% if step.screenshot or step.api_calls %}
+  <div class="ev-block" id="ev-{{ step.number }}">
+    <div class="ev-head">
+      <span class="step-label">Evidência</span>
+      <span class="mono ev-id">EV-{{ scenario.id|slice:"4:" }}-{{ step.number }}</span>
+      <span class="muted small">{% if step.screenshot %}captura de tela{% endif %}{% if step.screenshot and step.api_calls %} · {% endif %}{% if step.api_calls %}{{ step.api_calls|length }} chamada{{ step.api_calls|length|pluralize }} de API{% endif %}</span>
+    </div>
+    {% if step.screenshot %}{% include "review/_shot.html" %}{% endif %}
+    {% if step.api_calls %}
+      <details class="api"><summary>Chamadas de API</summary>
+        <ul>{% for call in step.api_calls %}<li>{{ call }}</li>{% endfor %}</ul>
+      </details>
+    {% endif %}
+  </div>
+{% endif %}

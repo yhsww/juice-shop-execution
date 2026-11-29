@@ -1,0 +1,11 @@
+db.sqlite3
+db.backup-*.sqlite3
+staticfiles/
+.claude/
+.certs/
+*.sqlite3
+AGENTS.md
+docs/agentes/
+docs/design/
+docs/seguranca-auditoria-*.md
+docs/operacao.md

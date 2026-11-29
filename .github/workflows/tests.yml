@@ -1,4 +1,4 @@
-name: Tests and UI Execution
+name: Testes
 
 on:
   push:
@@ -15,6 +15,29 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: pytest -q
+
+  review-app:
+    name: review-app (Django)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: review-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test review
+      - name: Production settings check
+        env:
+          REVIEW_DEBUG: "false"
+          REVIEW_SECRET_KEY: ci-only-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz
+          REVIEW_ALLOWED_HOSTS: example.pythonanywhere.com
+          REVIEW_ADMIN_PATH: painel-ci/
+        run: python manage.py check --deploy --fail-level WARNING
 
   ui:
     runs-on: ubuntu-latest

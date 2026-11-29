@@ -1,0 +1,55 @@
+{% extends "review/base.html" %}{% load static %}
+{% block title %}Cenários · moderação{% endblock %}
+{% block content %}
+<div class="page-head" data-section="scenarios">
+  <div>
+    <h1>Cenários</h1>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="chips" aria-label="Situação">
+    <a class="chip {% if not current_status %}on{% endif %}" href="?{% if current_domain %}dominio={{ current_domain }}{% endif %}">Todos<span class="count">{{ total }}</span></a>
+    <a class="chip {% if current_status == 'divergem' %}on{% endif %}" href="?situacao=divergem{% if current_domain %}&dominio={{ current_domain }}{% endif %}">Divergem<span class="count">{{ states.divergem|default:0 }}</span></a>
+    <a class="chip {% if current_status == 'concordam' %}on{% endif %}" href="?situacao=concordam{% if current_domain %}&dominio={{ current_domain }}{% endif %}">Concordam<span class="count">{{ states.concordam|default:0 }}</span></a>
+    <a class="chip {% if current_status == 'incompleto' %}on{% endif %}" href="?situacao=incompleto{% if current_domain %}&dominio={{ current_domain }}{% endif %}">Falta avaliar<span class="count">{{ states.incompleto|default:0 }}</span></a>
+  </div>
+  <label class="search"><span class="visually-hidden">Buscar cenário</span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" placeholder="Buscar por ID ou nome…" data-search autocomplete="off">
+  </label>
+  <label class="evaluator-filter"><span class="visually-hidden">Filtrar avaliações</span><select data-evaluator-list-filter>
+    <option value="all">Todos os avaliadores</option><option value="a">Avaliador A avaliou</option><option value="b">Avaliador B avaliou</option><option value="both">Ambos avaliaram</option><option value="none">Nenhum avaliou</option>
+  </select></label>
+</div>
+<div class="chips tight" aria-label="Domínio">
+  <a class="chip {% if not current_domain %}on{% endif %}" href="?{% if current_status %}situacao={{ current_status }}{% endif %}">Todos os domínios</a>
+  {% for code, name, count in domains %}
+    <a class="chip {% if current_domain == code %}on{% endif %}" href="?dominio={{ code }}{% if current_status %}&situacao={{ current_status }}{% endif %}">{{ name }}<span class="count">{{ count }}</span></a>
+  {% endfor %}
+</div>
+
+{% for code, name, rows in groups %}
+  <section data-group data-domain="{{ code|lower }}">
+    <h2 class="domain-title">{{ name }} <span class="mono">{{ code }}</span></h2>
+    <ul class="scenario-list">
+      {% for scenario, a, b in rows %}
+        <li data-row="{{ scenario.id|lower }} {{ scenario.name|lower }} {{ scenario.actor|lower }}" data-eval-a="{% if a %}1{% else %}0{% endif %}" data-eval-b="{% if b %}1{% else %}0{% endif %}">
+          <a class="scenario-row" href="{% url 'moderator_scenario_detail' scenario.id %}">
+            <span class="id">{{ scenario.id }}</span>
+            <span class="body"><span class="title">{{ scenario.name }}</span><br><span class="meta">{{ scenario.actor }}</span></span>
+            <span class="flow-cell"><span class="flow">{{ scenario.flow_type }}</span></span>
+            <span class="verdicts">
+              <span class="badge {% if a %}{{ a.verdict }}{% else %}pending{% endif %}" title="Avaliador A">A · {% if a %}{{ a.get_verdict_display }}{% else %}Pendente{% endif %}</span>
+              <span class="badge {% if b %}{{ b.verdict }}{% else %}pending{% endif %}" title="Avaliador B">B · {% if b %}{{ b.get_verdict_display }}{% else %}Pendente{% endif %}</span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% empty %}
+  <div class="card empty">Nenhum cenário com esses filtros.</div>
+{% endfor %}
+<div class="card empty" data-empty hidden>Nenhum cenário encontrado na busca.</div>
+{% endblock %}

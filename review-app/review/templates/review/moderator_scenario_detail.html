@@ -1,0 +1,254 @@
+{% extends "review/base.html" %}{% load review_extras %}
+{% block title %}{{ scenario.id }} · moderação{% endblock %}
+{% block content %}
+<header class="mod-head card">
+  <nav class="mod-head-nav pager" aria-label="Navegação entre cenários" data-prev="{% if previous_id %}{% url 'moderator_scenario_detail' previous_id %}{% endif %}" data-next="{% if next_id %}{% url 'moderator_scenario_detail' next_id %}{% endif %}">
+    <a class="crumbs" href="{% url 'moderator_scenario_list' %}">← Cenários</a>
+    <span class="muted small">{{ position }} de {{ total }}</span>
+    <span class="mod-head-steps">{% if previous_id %}<a class="btn ghost small" href="{% url 'moderator_scenario_detail' previous_id %}" aria-label="Cenário anterior: {{ previous_id }}">‹ {{ previous_id }}</a>{% endif %}{% if next_id %}<a class="btn ghost small" href="{% url 'moderator_scenario_detail' next_id %}" aria-label="Próximo cenário: {{ next_id }}">{{ next_id }} ›</a>{% endif %}</span>
+  </nav>
+  <div class="mod-head-main">
+    <div class="mod-head-title">
+      <span class="id">{{ scenario.id }}</span>
+      <h1>{{ scenario.name }}</h1>
+      <div class="tags">
+        <span class="flow">{{ scenario.domain_name }}</span>
+        <span class="flow">{{ scenario.flow_type }}</span>
+        {% if scenario.base_scenario %}<span class="muted small">derivado de <span class="mono">{{ scenario.base_scenario }}</span></span>{% endif %}
+      </div>
+    </div>
+    <dl class="mod-head-status">
+      {% for pane in panes %}<div><dt>Avaliador {{ pane.label }}</dt><dd>{% if pane.evaluation %}<span class="badge {{ pane.evaluation.verdict }}">{{ pane.evaluation.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</dd></div>{% endfor %}
+      <div><dt>Resultado</dt><dd>{% if both %}<span class="banner-mini {% if agree %}agree{% else %}diverge{% endif %}">{% if agree %}Vereditos iguais{% else %}Vereditos diferentes{% endif %}</span>{% else %}<span class="muted">Aguardando</span>{% endif %}</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="view-tabs" role="tablist" aria-label="Visão">
+  <button type="button" role="tab" class="view-tab" data-tab="comparacao" aria-selected="true">Comparação A | B</button>
+  <button type="button" role="tab" class="view-tab" data-tab="evidencias" aria-selected="false">Cenário e evidências</button>
+  <label class="sync-toggle" data-only-tab="comparacao"><input type="checkbox" data-sync-scroll checked> Rolagem sincronizada</label>
+</div>
+
+{# ---------------- Comparação: tela dividida ---------------- #}
+<section id="comparacao" data-panel="comparacao" aria-label="Comparação entre os avaliadores" class="comparison-shell" data-comparison data-layout="lado-a-lado" data-mobile-side="a">
+  <div class="comparison-toolbar" aria-label="Controles da comparação">
+    <div class="layout-controls" role="group" aria-label="Layout">
+      <button type="button" class="btn small secondary" data-layout-choice="lado-a-lado" aria-pressed="true">Lado a lado</button>
+      <button type="button" class="btn small secondary" data-layout-choice="empilhado" aria-pressed="false">Empilhado</button>
+      <button type="button" class="btn small secondary" data-layout-choice="so-a" aria-pressed="false">Só A</button>
+      <button type="button" class="btn small secondary" data-layout-choice="so-b" aria-pressed="false">Só B</button>
+    </div>
+    <details class="controls-menu" open>
+      <summary>Controles</summary>
+      <div class="comparison-actions">
+      <button type="button" class="btn small ghost" data-collapse-all aria-expanded="true">Recolher passos</button>
+      <button type="button" class="btn small ghost" data-highlight-differences aria-pressed="false">Destacar diferenças</button>
+      <button type="button" class="btn small ghost" data-density aria-pressed="false">Modo compacto</button>
+      <button type="button" class="btn small ghost" data-evidence-visibility aria-pressed="true">Ocultar evidências</button>
+      <button type="button" class="btn small ghost" data-expanded-view aria-pressed="false">Ampliar</button>
+      <details class="shortcut-help"><summary aria-label="Atalhos de teclado">Atalhos</summary><p><kbd>J</kbd>/<kbd>K</kbd> passo · <kbd>[</kbd>/<kbd>]</kbd> cenário · <kbd>F</kbd> ampliar · <kbd>?</kbd> ajuda</p></details>
+      </div>
+    </details>
+  </div>
+  <div class="expanded-bar" data-expanded-bar hidden>
+    <span class="mono">{{ scenario.id }}</span><span>{{ scenario.name }}</span>
+    {% for pane in panes %}{% if pane.evaluation %}<span class="badge {{ pane.evaluation.verdict }}">{{ pane.label }} · {{ pane.evaluation.get_verdict_display }}</span>{% endif %}{% endfor %}
+    <nav aria-label="Cenários próximo e anterior">{% if previous_id %}<a href="{% url 'moderator_scenario_detail' previous_id %}">← Anterior</a>{% endif %}{% if next_id %}<a href="{% url 'moderator_scenario_detail' next_id %}">Próximo →</a>{% endif %}</nav>
+  </div>
+
+  <div class="mobile-side-controls" role="group" aria-label="Avaliador exibido no celular">
+    <button type="button" data-mobile-choice="a" aria-pressed="true">Avaliador A</button>
+    <button type="button" data-mobile-choice="b" aria-pressed="false">Avaliador B</button>
+  </div>
+
+  <div class="step-filters" aria-label="Filtros dos passos">
+    <label class="step-search"><span class="visually-hidden">Buscar nos passos e comentários</span><input type="search" data-step-search placeholder="Buscar neste cenário…" autocomplete="off"></label>
+    <label><span class="visually-hidden">Filtrar por comentários</span><select data-comment-filter>
+      <option value="all">Todos os passos</option><option value="a">Com comentário de A</option><option value="b">Com comentário de B</option><option value="both">Com comentário dos dois</option><option value="single">Comentado por só um</option><option value="none">Sem comentários</option>
+    </select></label>
+    <label><span class="visually-hidden">Filtrar por evidência</span><select data-evidence-filter>
+      <option value="all">Toda evidência</option><option value="screenshot">Com captura</option><option value="network">Com chamadas de API</option>
+    </select></label>
+    <button type="button" class="btn small ghost" data-clear-step-filters hidden>Limpar filtros</button>
+    <span class="filter-count" data-step-count aria-live="polite"></span>
+  </div>
+
+  <details class="aux-panel"{% for pane in panes %}{% if pane.request %} open{% endif %}{% endfor %}>
+  <summary><span>Avaliação geral, revisões e conversas</span><span class="muted small">comentário geral, pedidos de revisão e mensagens de A e B</span></summary>
+  <section class="split" aria-label="Resumo das avaliações">
+  {% for pane in panes %}
+    {% with evaluation=pane.evaluation %}
+    <article class="pane {% if evaluation %}{{ evaluation.verdict }}{% else %}empty{% endif %}" data-pane data-pane-label="{{ pane.label|lower }}" aria-label="Avaliador {{ pane.label }}">
+      <header class="pane-head">
+        <div>
+          <div class="pane-who"><span class="pane-letter">{{ pane.label }}</span>{% if pane.evaluator %}{{ pane.evaluator.get_full_name|default:pane.evaluator.username }}{% else %}sem conta{% endif %}</div>
+          <div class="muted small">{% if evaluation %}Última alteração {{ evaluation.updated_at|date:"d/m/Y H:i" }} · {{ pane.revisions|length }} revis{{ pane.revisions|length|pluralize:"ão,ões" }}{% else %}Ainda não avaliou este cenário{% endif %}</div>
+        </div>
+        {% if evaluation %}<span class="badge big {{ evaluation.verdict }}">{{ evaluation.get_verdict_display }}</span>{% else %}<span class="badge big pending">Pendente</span>{% endif %}
+      </header>
+
+      <div class="pane-body">
+        <section class="pane-section">
+          <h3>Comentário geral</h3>
+          {% if evaluation and evaluation.comment %}<p class="pane-comment">{{ evaluation.comment|linebreaksbr }}</p>{% else %}<p class="muted">—</p>{% endif %}
+        </section>
+
+        {% if pane.evaluator %}
+        <details class="pane-section pane-details" id="pane-{{ pane.letter }}">
+          <summary>Revisão</summary>
+          {% if pane.request %}
+            <div class="request-box">
+              <div><strong>Solicitada</strong> <span class="muted small">{{ pane.request.created_at|date:"d/m H:i" }}</span></div>
+              <p>{{ pane.request.reason|linebreaksbr }}</p>
+              <form method="post" action="{% url 'cancel_request' pane.request.pk %}">{% csrf_token %}<button class="btn ghost small">Cancelar solicitação</button></form>
+            </div>
+          {% else %}
+            <form method="post" action="{% url 'request_revision' scenario.id pane.letter %}" class="chat-form">
+              {% csrf_token %}
+              <label class="visually-hidden" for="req-{{ pane.letter }}">Motivo da revisão</label>
+              <textarea id="req-{{ pane.letter }}" name="reason" rows="2" maxlength="2000" placeholder="Motivo da revisão…" required></textarea>
+              <button type="submit" class="btn small secondary">Solicitar</button>
+            </form>
+          {% endif %}
+        </details>
+
+        <details class="pane-section pane-details" id="conversa-{{ pane.letter }}">
+          <summary>Conversa</summary>
+          {% url 'moderator_send' scenario.id pane.letter as send_url %}
+          {% include "review/_chat.html" with chat=pane.chat action=send_url me_is_moderator=True other_label="Avaliador "|add:pane.label chat_id=pane.letter hint="Nenhuma mensagem." %}
+        </details>
+        {% endif %}
+
+        {% if pane.revisions %}
+        <details class="pane-section pane-details">
+          <summary>Histórico de revisões · {{ pane.revisions|length }}</summary>
+          <ol class="revisions">
+            {% for rev in pane.revisions %}
+              <li>
+                <div class="rev-head"><span class="mono">rev. {{ rev.number }}</span> <span class="muted small">{{ rev.created_at|date:"d/m/Y H:i" }}</span> <span class="badge {{ rev.verdict }}">{{ rev.verdict|verdict_label }}</span></div>
+                {% if rev.comment %}<div class="muted small rev-comment">{{ rev.comment|truncatechars:220 }}</div>{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        </details>
+        {% endif %}
+      </div>
+    </article>
+    {% endwith %}
+  {% endfor %}
+</section>
+  </details>
+
+  <section class="step-comparison" aria-labelledby="step-comparison-title">
+    <header class="step-comparison-head"><div><p class="eyebrow">Leitura por etapa</p><h2 id="step-comparison-title">Comentários dos avaliadores</h2></div><span class="muted small">{{ steps|length }} passos</span></header>
+    <nav class="step-index" aria-label="Índice de passos">
+      {% for step, comment_a, comment_b, ev in steps %}<a href="#comparacao-passo-{{ step.number }}" title="Passo {{ step.number }}{% if comment_a %} · comentário de A{% endif %}{% if comment_b %} · comentário de B{% endif %}"><span>{{ step.number }}</span><i aria-hidden="true">{% if comment_a %}A{% endif %}{% if comment_b %}B{% endif %}</i></a>{% endfor %}
+    </nav>
+    <div class="compare-columns" aria-hidden="true"><span>Passo e evidência</span><span>Avaliador A</span><span>Avaliador B</span><span>Nota da moderação</span></div>
+    <ol class="compare-steps" data-compare-list>
+      {% for step, comment_a, comment_b, ev in steps %}
+        <li id="comparacao-passo-{{ step.number }}" class="compare-step {% if comment_a != comment_b %}has-difference{% endif %}" data-compare-step data-step="{{ step.number }}" data-has-a="{% if comment_a %}1{% else %}0{% endif %}" data-has-b="{% if comment_b %}1{% else %}0{% endif %}" data-has-screenshot="{% if step.screenshot %}1{% else %}0{% endif %}" data-has-network="{% if step.api_calls %}1{% else %}0{% endif %}">
+          <div class="compare-action"><span class="compare-step-label">Passo <span class="mono">{{ step.number }}</span></span><p>{{ step.action }}</p>
+            <span class="compare-presence">{% if comment_a and comment_b %}Comentado por A e B{% elif comment_a %}Comentado por A{% elif comment_b %}Comentado por B{% else %}Sem comentários{% endif %}</span>
+            {% if step.response %}<p class="compare-observed">{{ step.response }}</p>{% endif %}
+            {% if step.screenshot or step.api_calls %}
+              <div class="compare-evidence mod-evidence">
+                {% if step.screenshot %}
+                  <div class="mod-ev-item">
+                    {% include "review/_shot.html" %}
+                    {% include "review/_mod_note.html" with target="captura" target_label="a captura" item_notes=ev.shot_notes %}
+                  </div>
+                {% endif %}
+                {% if ev.calls %}
+                  <ul class="mod-ev-calls" aria-label="Chamadas de API do passo {{ step.number }}">
+                    {% for key, call, call_notes in ev.calls %}
+                      <li class="mod-ev-item"><code class="mod-endpoint">{{ call }}</code>
+                        {% include "review/_mod_note.html" with target=key target_label="esta chamada" item_notes=call_notes %}
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="compare-comment" data-evaluator-cell="a"><span class="compare-mobile-label">Avaliador A</span>{% if comment_a %}<p>{{ comment_a|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário</p>{% endif %}</div>
+          <div class="compare-comment" data-evaluator-cell="b"><span class="compare-mobile-label">Avaliador B</span>{% if comment_b %}<p>{{ comment_b|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário</p>{% endif %}</div>
+          <div class="compare-moderator">
+            {% with step_id=step.number|stringformat:"s" %}
+              {% for note in ev.step_notes %}<p class="moderator-step-note">{{ note.body|linebreaksbr }}<span class="muted small">{{ note.created_at|date:"d/m/Y H:i" }}</span></p>{% endfor %}
+            {% endwith %}
+            <details class="step-note-form"><summary>Adicionar nota</summary>
+              <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">{% csrf_token %}<input type="hidden" name="step" value="{{ step.number }}"><label class="visually-hidden" for="note-{{ step.number }}">Nota de moderação para o passo {{ step.number }}</label><textarea id="note-{{ step.number }}" name="body" rows="2" maxlength="4000" placeholder="Comentário sobre este passo…" required></textarea><button type="submit" class="btn small secondary">Registrar</button></form>
+            </details>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="card empty compare-empty" data-compare-empty hidden>Nenhum passo com esse filtro.</p>
+  </section>
+
+  <p class="visually-hidden" data-shortcut-status aria-live="polite"></p>
+</section>
+
+<details class="card notes aux-notes" id="notas" data-panel="comparacao" aria-label="Notas gerais da moderação">
+  <summary><h2>Notas da moderação</h2><span class="muted small">{{ notes|length }} registrada{{ notes|length|pluralize }}</span></summary>
+  {% if notes %}
+    <ol class="notes-list">
+      {% for note in notes %}<li><div>{{ note.body|linebreaksbr }}</div><div class="muted small">{% if note.step %}Passo {{ note.step }}{% if note.target == "captura" %} · captura{% elif note.target %} · chamada {{ note.target|slice:"4:"|add:"1" }}{% endif %} · {% endif %}{{ note.created_at|date:"d/m/Y H:i" }}</div></li>{% endfor %}
+    </ol>
+  {% endif %}
+  <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">
+    {% csrf_token %}
+    <label class="visually-hidden" for="note-body">Nova nota</label>
+    <textarea id="note-body" name="body" rows="2" maxlength="4000" placeholder="Nova nota…" required></textarea>
+    <button type="submit" class="btn small secondary">Registrar nota</button>
+  </form>
+</details>
+
+{# ---------------- Evidências do cenário ---------------- #}
+<section id="evidencias" role="tabpanel" data-panel="evidencias" class="evidence">
+  {% include "review/_trace.html" %}
+  <section class="card" id="cenario">
+    <dl class="facts">
+      <dt>Ator</dt><dd>{{ scenario.actor }}</dd>
+      <dt>Pré-condição</dt><dd>{{ scenario.precondition }}</dd>
+      <dt>Fluxo</dt><dd>{{ scenario.flow }}</dd>
+      <dt>Dados</dt><dd>{{ scenario.data|default:"—" }}</dd>
+      <dt id="resultado">Resultado observado</dt><dd>{{ scenario.observed_result }}</dd>
+      {% if scenario.messages %}<dt>Mensagens</dt><dd>{{ scenario.messages|join:" · " }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <h2>Endpoints chamados <span class="muted small">({{ endpoints|length }})</span></h2>
+  <div class="table-scroll">
+  <table class="data">
+    <thead><tr><th class="w-90">Método</th><th>Caminho</th><th class="w-90">Status</th><th class="w-140">Passos</th></tr></thead>
+    <tbody>
+    {% for e in endpoints %}
+      <tr><td><span class="method">{{ e.method }}</span></td><td><code>{{ e.path }}</code></td><td class="mono">{{ e.status }}</td><td class="mono">{{ e.steps|join:", " }}</td></tr>
+    {% empty %}
+      <tr><td colspan="4" class="muted">Nenhuma chamada de API registrada nos passos.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if has_har %}<p class="small mt-10"><a class="btn secondary small" href="{% url 'har_download' scenario.id %}">Baixar o tráfego completo ({{ scenario.id }}.har)</a> <span class="muted">senhas, tokens e cartões mascarados</span></p>{% endif %}
+
+  <h2 id="passos">Passos executados <span class="muted small">({{ steps|length }})</span></h2>
+  <section class="card">
+    <ol class="timeline">
+      {% for step, comment_a, comment_b, ev in steps %}
+        <li id="passo-{{ step.number }}" class="{% if comment_a or comment_b %}has-comment{% endif %}">
+          <span class="step-num" aria-hidden="true">{{ step.number }}</span>
+          <div class="step-action">{{ step.action }}</div>
+          {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
+          {% include "review/_step_evidence.html" %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+</section>
+
+<dialog class="lightbox" aria-label="Captura ampliada"><img alt=""><button type="button" class="btn secondary small">Fechar</button></dialog>
+{% endblock %}

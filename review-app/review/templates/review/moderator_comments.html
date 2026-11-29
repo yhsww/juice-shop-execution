@@ -1,0 +1,68 @@
+{% extends "review/base.html" %}
+{% block title %}Comentários{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Comentários</h1>
+  <form method="get" class="inline-filter">
+    <label class="visually-hidden" for="f-dom">Domínio</label>
+    <select id="f-dom" name="dominio" data-autosubmit>
+      <option value="">Todos os domínios</option>
+      {% for code, name in domains.items %}<option value="{{ code }}"{% if domain == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <label class="check"><input type="checkbox" name="todos" value="1"{% if show_all %} checked{% endif %} data-autosubmit> Mostrar todos os passos</label>
+    <noscript><button class="btn small secondary">Aplicar</button></noscript>
+  </form>
+</div>
+
+{% regroup page.object_list by scenario.domain_name as by_domain %}
+{% for group in by_domain %}
+  <h2 class="domain-title">{{ group.grouper }}</h2>
+  {% for block in group.list %}
+    <section class="card cmp-block">
+      <header class="cmp-head">
+        <a class="id" href="{% url 'moderator_scenario_detail' block.scenario.id %}">{{ block.scenario.id }}</a>
+        <span class="cmp-name">{{ block.scenario.name }}</span>
+      </header>
+      <div class="cmp-grid" role="table" aria-label="Comentários de {{ block.scenario.id }}">
+        <div class="cmp-row cmp-cols" role="row">
+          <span role="columnheader"></span>
+          <span role="columnheader">Avaliador A {% if block.a %}<span class="badge {{ block.a.verdict }}">{{ block.a.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
+          <span role="columnheader">Avaliador B {% if block.b %}<span class="badge {{ block.b.verdict }}">{{ block.b.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
+          <span role="columnheader">Moderação</span>
+        </div>
+        {% for row in block.rows %}
+          <div class="cmp-row" role="row">
+            <div class="cmp-step" role="rowheader"><strong>{{ row.label }}</strong>{% if row.text %}<span class="muted small">{{ row.text|truncatechars:110 }}</span>{% endif %}</div>
+            <div class="cmp-cell" role="cell">{{ row.a|default:"—"|linebreaksbr }}</div>
+            <div class="cmp-cell" role="cell">{{ row.b|default:"—"|linebreaksbr }}</div>
+            <div class="cmp-cell" role="cell">
+              {% for note in row.notes %}<div class="cmp-note">{{ note.body|linebreaksbr }}<span class="muted small"> · {{ note.created_at|date:"d/m H:i" }}</span></div>{% endfor %}
+              <details class="cmp-add">
+                <summary>Comentar</summary>
+                <form method="post" action="{% url 'moderator_note' block.scenario.id %}" class="chat-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="step" value="{{ row.step }}">
+                  <input type="hidden" name="next" value="{{ here }}">
+                  <label class="visually-hidden" for="n-{{ block.scenario.id }}-{{ row.step|default:'g' }}">Comentário da moderação</label>
+                  <textarea id="n-{{ block.scenario.id }}-{{ row.step|default:'g' }}" name="body" rows="2" maxlength="4000" required></textarea>
+                  <button type="submit" class="btn small secondary">Salvar</button>
+                </form>
+              </details>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+{% empty %}
+  <div class="card empty">Nenhum comentário{% if domain %} neste domínio{% endif %}.</div>
+{% endfor %}
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Páginas">
+  {% if page.has_previous %}<a class="btn secondary small" href="?{% if query %}{{ query }}&{% endif %}pagina={{ page.previous_page_number }}">← Anterior</a>{% else %}<span></span>{% endif %}
+  <span class="muted small">Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn secondary small" href="?{% if query %}{{ query }}&{% endif %}pagina={{ page.next_page_number }}">Próxima →</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
