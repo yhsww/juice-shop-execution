@@ -28,6 +28,7 @@ from .models import AuditEvent, Evaluation, EvaluationRevision, Invite, Moderato
 EVALUATORS = (User.Role.EVALUATOR_A, User.Role.EVALUATOR_B)
 STATUS_FILTERS = {"pendente", "avaliado", "revisao"}
 MODERATOR_STATUS_FILTERS = {"concordam", "divergem", "incompleto"}
+MODERATOR_VIEWS = ("ambos", "a", "b")  # quem a moderação observa no cenário
 
 
 def _filters(request, allowed_status):
@@ -459,59 +460,67 @@ def moderator_scenario_detail(request, scenario_id: str):
         raise Http404("Cenário não encontrado.")
     record(request, AuditEvent.Action.VIEW_SCENARIO, scenario.id, as_moderator=True)
 
-    by_role = _evaluations_by_role([scenario.id])
-    evaluation_a = by_role[User.Role.EVALUATOR_A].get(scenario.id)
-    evaluation_b = by_role[User.Role.EVALUATOR_B].get(scenario.id)
+    # Quem observar (A, B ou ambos) fica na sessão: vale ao trocar de cenário e
+    # depois de enviar uma nota, um pedido de revisão ou uma mensagem.
+    view = request.GET.get("ver")
+    if view in MODERATOR_VIEWS:
+        request.session["mod_view"] = view
+    view = request.session.get("mod_view", "ambos")
+    if view not in MODERATOR_VIEWS:
+        view = "ambos"
+
+    by_role = _evaluations_by_role()
+    a_map, b_map = by_role[User.Role.EVALUATOR_A], by_role[User.Role.EVALUATOR_B]
+    evaluation_a, evaluation_b = a_map.get(scenario.id), b_map.get(scenario.id)
     notes = list(ModeratorNote.objects.filter(scenario_id=scenario.id).select_related("author"))
-    steps = []
-    for step in scenario.steps:
-        mine = [n for n in notes if n.step == step.number]
-        evidence = {
-            "step_notes": [n for n in mine if not n.target],
-            "shot_notes": [n for n in mine if n.target == "captura"],
-            "calls": [(f"api:{i}", call, [n for n in mine if n.target == f"api:{i}"])
-                      for i, call in enumerate(step.api_calls or [])],
-        }
-        steps.append((
-            step,
-            (evaluation_a.step_comments.get(step.number) if evaluation_a else ""),
-            (evaluation_b.step_comments.get(step.number) if evaluation_b else ""),
-            evidence,
-        ))
     panes = []
     for label, role, evaluation in (("A", User.Role.EVALUATOR_A, evaluation_a),
                                     ("B", User.Role.EVALUATOR_B, evaluation_b)):
+        letter = label.lower()
         comments = evaluation.step_comments if evaluation else {}
+        evaluator = evaluation.evaluator if evaluation else User.objects.filter(role=role, is_active=True).first()
+        chat_thread = chat.thread(scenario.id, evaluator) if evaluator else None
+        if chat_thread and (view == "ambos" or view == letter):
+            chat.mark_read(chat_thread["conversation"], request.user)
         panes.append({
             "label": label,
-            "evaluator": evaluation.evaluator if evaluation else User.objects.filter(role=role, is_active=True).first(),
+            "letter": letter,
+            "shown": view in ("ambos", letter),
+            "evaluator": evaluator,
             "evaluation": evaluation,
-            "steps": [(step, comments.get(step.number, "")) for step in scenario.steps],
-            "commented": len(comments),
-            # Revisões da mais recente para a mais antiga: o que mudou e quando.
+            # Por passo: o comentário do avaliador e as notas da moderação sobre ele.
+            "steps": [(step, comments.get(step.number, ""),
+                       [n for n in notes if n.step == step.number and n.target == letter])
+                      for step in scenario.steps],
             "revisions": list(evaluation.revisions.order_by("-number")) if evaluation else [],
-            "letter": label.lower(),
+            "request": moderation.open_request(scenario.id, evaluator),
+            "chat": chat_thread,
         })
-    for pane in panes:
-        pane["request"] = moderation.open_request(scenario.id, pane["evaluator"])
-    for pane in panes:
-        pane["chat"] = chat.thread(scenario.id, pane["evaluator"]) if pane["evaluator"] else None
-        if pane["chat"]:
-            chat.mark_read(pane["chat"]["conversation"], request.user)
+
+    sidebar_domain = request.GET.get("dominio", scenario.domain)
+    if sidebar_domain not in catalog.DOMAIN_NAMES:
+        sidebar_domain = scenario.domain
+    everything = catalog.all_scenarios()
+    sidebar = [(s, a_map.get(s.id), b_map.get(s.id)) for s in everything if s.domain == sidebar_domain]
     ids = [s.id for s in catalog.all_scenarios()]
+    position = ids.index(scenario.id)
+    ids = [s.id for s in everything]
     position = ids.index(scenario.id)
     return render(request, "review/moderator_scenario_detail.html", {
         "scenario": scenario,
+        "view": view,
         "panes": panes,
-        "notes": notes,
+        "shown_panes": [p for p in panes if p["shown"]],
+        "general_notes": [n for n in notes if not n.step],
+        "older_notes": [n for n in notes if n.step and n.target not in ("a", "b")],
         "message_form": chat.MessageForm(),
-        "steps": steps,
         "endpoints": catalog.endpoints(scenario),
         "has_har": catalog.har_path(scenario.id) is not None,
-        "trace": _trace(scenario, [("A: ", evaluation_a), ("B: ", evaluation_b)], "#comparacao"),
-        "evaluations": [("Avaliador A", evaluation_a), ("Avaliador B", evaluation_b)],
         "agree": bool(evaluation_a and evaluation_b and evaluation_a.verdict == evaluation_b.verdict),
         "both": bool(evaluation_a and evaluation_b),
+        "domains": [(code, name) for code, name in catalog.DOMAIN_NAMES.items()],
+        "sidebar_domain": sidebar_domain,
+        "sidebar": sidebar,
         "previous_id": ids[position - 1] if position > 0 else None,
         "next_id": ids[position + 1] if position + 1 < len(ids) else None,
         "position": position + 1,

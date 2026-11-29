@@ -801,33 +801,52 @@ class ModerationControlTests(TestCase):
         self.b = make_user("avaliador_b", User.Role.EVALUATOR_B)
         self.mod = make_user("moderador", User.Role.MODERATOR)
 
-    def test_comparison_renders_step_filters_and_moderator_notes(self):
+    def test_review_page_has_sidebar_split_panes_and_tools(self):
         self.client.force_login(self.mod)
         html = self.client.get(reverse("moderator_scenario_detail", args=[SCENARIO])).content.decode()
-        self.assertIn('data-comment-filter', html)
-        self.assertIn('data-evidence-filter', html)
-        self.assertIn('data-step-search', html)
-        self.assertIn('data-evaluator-cell="a"', html)
-        self.assertIn('data-evaluator-cell="b"', html)
-        self.assertIn('name="step"', html)
+        for marker in ('class="mr-nav"', 'class="mr-tools"', 'id="pane-a"', 'id="pane-b"',
+                       '?ver=a', '?dominio=', 'id="notas"', 'id="conversa-a"', 'id="revisao-b"'):
+            self.assertIn(marker, html)
+        self.assertNotIn("data-sync-scroll", html)  # cada avaliador rola de forma independente
         self.assertIn(reverse("moderator_note", args=[SCENARIO]), html)
 
-    def test_moderator_can_comment_on_screenshot_and_endpoint(self):
+    def test_view_choice_is_remembered_and_hides_the_other_side(self):
+        self.client.force_login(self.mod)
+        url = reverse("moderator_scenario_detail", args=[SCENARIO])
+        html = self.client.get(url, {"ver": "a"}).content.decode()
+        self.assertIn('id="pane-a"', html)
+        self.assertNotIn('id="pane-b"', html)
+        html = self.client.get(url).content.decode()  # vale para as próximas páginas
+        self.assertNotIn('id="pane-b"', html)
+        html = self.client.get(url, {"ver": "invalido"}).content.decode()
+        self.assertNotIn('id="pane-b"', html)
+        self.assertIn('id="pane-b"', self.client.get(url, {"ver": "ambos"}).content.decode())
+
+    def test_sidebar_lists_scenarios_of_the_chosen_domain(self):
+        self.client.force_login(self.mod)
+        url = reverse("moderator_scenario_detail", args=[SCENARIO])
+        html = self.client.get(url, {"dominio": "ADM"}).content.decode()
+        self.assertIn(reverse("moderator_scenario_detail", args=["CEN-ADM-01"]), html)
+        html = self.client.get(url, {"dominio": "XYZ"}).content.decode()  # inválido: domínio do cenário
+        self.assertIn(reverse("moderator_scenario_detail", args=[SCENARIO]) + '" aria-current="page"', html)
+
+    def test_moderator_comments_on_each_evaluators_step(self):
         from . import catalog
         from .models import ModeratorNote
-        scenario = next(s for s in catalog.all_scenarios() if any(st.api_calls and st.screenshot for st in s.steps))
-        step = next(st for st in scenario.steps if st.api_calls and st.screenshot)
+        scenario = catalog.get_scenario(SCENARIO)
+        step = scenario.steps[0].number
         self.client.force_login(self.mod)
-        url = reverse("moderator_note", args=[scenario.id])
-        for target, body in (("api:0", "NOTA-ENDPOINT"), ("captura", "NOTA-CAPTURA"), ("api:999", "NOTA-INVALIDA")):
-            self.client.post(url, {"step": step.number, "target": target, "body": body})
+        url = reverse("moderator_note", args=[SCENARIO])
+        for target, body in (("a", "NOTA-PASSO-A"), ("b", "NOTA-PASSO-B"), ("captura", "NOTA-ANTIGA"), ("api:0", "NOTA-API")):
+            self.client.post(url, {"step": step, "target": target, "body": body})
         saved = {n.body: n.target for n in ModeratorNote.objects.all()}
-        self.assertEqual(saved, {"NOTA-ENDPOINT": "api:0", "NOTA-CAPTURA": "captura", "NOTA-INVALIDA": ""})
-        html = self.client.get(reverse("moderator_scenario_detail", args=[scenario.id])).content.decode()
-        self.assertIn("NOTA-ENDPOINT", html)
-        self.assertIn('name="target" value="api:0"', html)
+        self.assertEqual(saved, {"NOTA-PASSO-A": "a", "NOTA-PASSO-B": "b", "NOTA-ANTIGA": "", "NOTA-API": ""})
+        html = self.client.get(reverse("moderator_scenario_detail", args=[SCENARIO]), {"ver": "a"}).content.decode()
+        self.assertIn("NOTA-PASSO-A", html)
+        self.assertNotIn("NOTA-PASSO-B", html)
+        self.assertIn('name="target" value="a"', html)
         self.client.force_login(self.a)
-        self.assertNotIn("NOTA-ENDPOINT", self.client.get(reverse("scenario_detail", args=[scenario.id])).content.decode())
+        self.assertNotIn("NOTA-PASSO-A", self.client.get(reverse("scenario_detail", args=[SCENARIO])).content.decode())
 
     def test_moderator_manages_evaluator_slots(self):
         from .models import Invite
@@ -949,7 +968,7 @@ class TraceabilityTests(TestCase):
     def test_moderator_trace_shows_both_verdicts(self):
         self.client.force_login(self.mod)
         html = self.client.get(reverse("moderator_scenario_detail", args=[SCENARIO])).content.decode()
-        self.assertIn("A: Pendente · B: Pendente", html)
+        self.assertGreaterEqual(html.count('<span class="badge pending">Pendente</span>'), 2)
         self.assertIn(f'id="ev-{self.first_ev}"', html)
 
     def test_no_fixed_inline_styles_in_templates(self):

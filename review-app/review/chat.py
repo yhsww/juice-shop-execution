@@ -125,14 +125,10 @@ def moderator_note(request, scenario_id: str):
     steps = {s.number: s for s in scenario.steps}
     if step and step not in steps:
         step = ""
+    # Nota de passo: sobre a resposta do avaliador A ou B naquele passo.
     target = request.POST.get("target", "")
-    if target:
-        current = steps.get(step)
-        calls = len(current.api_calls) if current and current.api_calls else 0
-        valid = {"captura"} if current and current.screenshot else set()
-        valid |= {f"api:{i}" for i in range(calls)}
-        if target not in valid:
-            target = ""
+    if target not in ("a", "b") or not step:
+        target = ""
     back = reverse("moderator_scenario_detail", args=[scenario.id]) + "#notas"
     next_url = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
