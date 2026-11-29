@@ -207,6 +207,7 @@ REVIEW_CSP_REPORT_RATE_WINDOW = max(1, int(os.getenv("REVIEW_CSP_REPORT_RATE_WIN
 REVIEW_RATE_LIMITS = {
     "message_sent": int(os.getenv("REVIEW_RATE_MESSAGES", "30")),
     "note_added": int(os.getenv("REVIEW_RATE_NOTES", "60")),
+    "decision_made": int(os.getenv("REVIEW_RATE_DECISIONS", "120")),
     "revision_requested": int(os.getenv("REVIEW_RATE_REVISION_REQUESTS", "30")),
     "save_evaluation": int(os.getenv("REVIEW_RATE_SAVES", "120")),
 }

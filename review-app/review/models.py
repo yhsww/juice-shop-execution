@@ -103,6 +103,7 @@ class AuditEvent(models.Model):
         PASSWORD_CHANGED = "password_changed", "Trocou a senha"
         INVITE_CANCELLED = "invite_cancelled", "Cancelou convite"
         ACCESS_CHANGED = "access_changed", "Alterou o acesso de um avaliador"
+        DECISION_MADE = "decision_made", "Registrou o veredito final"
 
     actor = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name="audit_events")
     action = models.CharField(max_length=30, choices=Action.choices)
@@ -206,6 +207,31 @@ class AppendOnlyModel(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionDenied("Este registro não pode ser apagado.")
+
+
+class FinalDecision(AppendOnlyModel):
+    """Veredito final da moderação sobre um cenário, depois de comparar A e B.
+
+    Cada mudança é um registro novo; vale o mais recente. Assim o relatório
+    mostra a decisão atual e o histórico continua íntegro.
+    """
+
+    scenario_id = models.CharField(max_length=20, db_index=True)
+    verdict = models.CharField(max_length=20, choices=Evaluation.Verdict.choices)
+    reason = models.TextField(max_length=2000, blank=True, default="")
+    author = models.ForeignKey(User, on_delete=models.PROTECT, related_name="final_decisions")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    @classmethod
+    def current(cls) -> dict[str, "FinalDecision"]:
+        """A decisão vigente de cada cenário (a mais recente)."""
+        latest: dict[str, FinalDecision] = {}
+        for decision in cls.objects.select_related("author").order_by("created_at", "pk"):
+            latest[decision.scenario_id] = decision
+        return latest
 
 
 class Conversation(models.Model):

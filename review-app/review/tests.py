@@ -1481,3 +1481,75 @@ class EvaluatorNameTests(TestCase):
         for url in (reverse("scenario_list"), reverse("scenario_detail", args=[SCENARIO]), reverse("inbox")):
             with self.subTest(url=url):
                 self.assertNotIn("bruno_avalia", self.client.get(url).content.decode())
+
+
+class FinalReportTests(TestCase):
+    """Veredito final da moderação, relatório em página e em CSV."""
+
+    def setUp(self):
+        self.a = make_user("aval_a", User.Role.EVALUATOR_A)
+        self.b = make_user("aval_b", User.Role.EVALUATOR_B)
+        self.mod = make_user("moder", User.Role.MODERATOR)
+        Evaluation.objects.create(scenario_id="CEN-ADM-01", evaluator=self.a, verdict="conforme", comment="ok A")
+        Evaluation.objects.create(scenario_id="CEN-ADM-01", evaluator=self.b, verdict="conforme", comment="ok B")
+        Evaluation.objects.create(scenario_id="CEN-ADM-02", evaluator=self.a, verdict="conforme", comment="=HYPERLINK(1)")
+        Evaluation.objects.create(scenario_id="CEN-ADM-02", evaluator=self.b, verdict="nao_conforme", comment="falha")
+
+    def decide(self, scenario, verdict, reason=""):
+        return self.client.post(reverse("moderator_decide", args=[scenario]), {"final_verdict": verdict, "reason": reason})
+
+    def test_latest_decision_wins_and_history_is_kept(self):
+        from .models import FinalDecision
+        self.client.force_login(self.mod)
+        self.decide("CEN-ADM-02", "conforme", "primeira")
+        self.decide("CEN-ADM-02", "ressalvas", "revista")
+        self.assertEqual(FinalDecision.objects.count(), 2)
+        self.assertEqual(FinalDecision.current()["CEN-ADM-02"].verdict, "ressalvas")
+        with self.assertRaises(PermissionDenied):
+            FinalDecision.objects.first().delete()
+        self.assertTrue(AuditEvent.objects.filter(action=AuditEvent.Action.DECISION_MADE).exists())
+
+    def test_invalid_verdict_is_refused(self):
+        from .models import FinalDecision
+        self.client.force_login(self.mod)
+        self.decide("CEN-ADM-02", "aprovado")
+        self.assertFalse(FinalDecision.objects.exists())
+
+    def test_only_the_moderator_decides_and_sees_the_report(self):
+        self.client.force_login(self.a)
+        self.assertEqual(self.decide("CEN-ADM-02", "conforme").status_code, 403)
+        for name in ("moderator_report", "moderator_report_csv"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+        self.client.force_login(self.mod)
+        self.assertEqual(self.client.get(reverse("moderator_decide", args=["CEN-ADM-02"])).status_code, 405)
+
+    def test_report_uses_consensus_and_decisions(self):
+        self.client.force_login(self.mod)
+        self.decide("CEN-ADM-02", "ressalvas", "JUSTIFICATIVA-X")
+        html = self.client.get(reverse("moderator_report")).content.decode()
+        self.assertIn("Relatório final", html)
+        self.assertIn("Consenso de A e B", html)  # CEN-ADM-01: A e B concordam
+        self.assertIn("JUSTIFICATIVA-X", html)
+        self.assertIn("data-print", html)
+        self.assertIn("2 de 140 cenários com veredito final", html)
+
+    def test_csv_is_excel_friendly_and_formula_safe(self):
+        self.client.force_login(self.mod)
+        self.decide("CEN-ADM-02", "nao_conforme", "decidido")
+        response = self.client.get(reverse("moderator_report_csv"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response["Content-Disposition"])
+        body = response.content.decode("utf-8")
+        self.assertTrue(body.startswith("﻿"))
+        lines = body.lstrip("﻿").splitlines()
+        self.assertEqual(len(lines), 141)  # cabeçalho + 140 cenários
+        self.assertTrue(lines[0].startswith("cenario;dominio;nome"))
+        row = next(line for line in lines if line.startswith("CEN-ADM-02;"))
+        self.assertIn(";'=HYPERLINK(1);", row)
+        self.assertIn("Não conforme;Moderação;decidido", row)
+
+    def test_comparison_page_offers_the_final_verdict(self):
+        self.client.force_login(self.mod)
+        html = self.client.get(reverse("moderator_scenario_detail", args=["CEN-ADM-01"])).content.decode()
+        self.assertIn('id="veredito-final"', html)
+        self.assertIn('value="conforme" required checked', html)  # consenso já vem marcado

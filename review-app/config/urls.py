@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from review import chat, csp_report, moderation, team, views
+from review import chat, csp_report, moderation, report, team, views
 from review.security import LoginForm
 
 urlpatterns = [
@@ -21,6 +21,9 @@ urlpatterns = [
     path("cenarios/<str:scenario_id>/mensagens/", chat.evaluator_send, name="evaluator_send"),
     path("moderacao/cenarios/<str:scenario_id>/mensagens/<str:letter>/", chat.moderator_send, name="moderator_send"),
     path("moderacao/cenarios/<str:scenario_id>/notas/", chat.moderator_note, name="moderator_note"),
+    path("moderacao/cenarios/<str:scenario_id>/decisao/", report.decide, name="moderator_decide"),
+    path("moderacao/relatorio/", report.report_page, name="moderator_report"),
+    path("moderacao/relatorio.csv", report.report_csv, name="moderator_report_csv"),
     path("moderacao/historico/", views.moderator_history, name="moderator_history"),
     path("moderacao/avaliadores/", team.team, name="moderator_team"),
     path("moderacao/avaliadores/convite/", team.team_invite, name="moderator_team_invite"),

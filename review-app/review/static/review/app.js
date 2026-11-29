@@ -46,12 +46,13 @@
   const dialog = document.querySelector("dialog.lightbox");
   if (dialog) {
     const img = dialog.querySelector("img");
-    document.querySelectorAll("[data-zoom]").forEach((button) => {
-      button.addEventListener("click", () => {
-        img.src = button.dataset.zoom;
-        img.alt = button.querySelector("img")?.alt || "";
-        dialog.showModal();
-      });
+    // Delegado: continua funcionando depois que a moderação troca o cenário sem recarregar.
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-zoom]");
+      if (!button) return;
+      img.src = button.dataset.zoom;
+      img.alt = button.querySelector("img")?.alt || "";
+      dialog.showModal();
     });
     dialog.addEventListener("click", () => dialog.close());
   }
@@ -367,9 +368,11 @@
   });
 
   function navigate(event) {
-    if (!pager || isTyping() || event.altKey || event.ctrlKey || event.metaKey) return false;
-    const target = event.key === "j" ? pager.dataset.prev : event.key === "k" ? pager.dataset.next : "";
+    const current = document.querySelector("[data-prev], [data-next]");  // o atual, mesmo após troca sem recarregar
+    if (!current || isTyping() || event.altKey || event.ctrlKey || event.metaKey) return false;
+    const target = event.key === "j" ? current.dataset.prev : event.key === "k" ? current.dataset.next : "";
     if (!target) return false;
+    if (window.reviewNavigate && window.reviewNavigate(target)) return true;  // moderação: sem sair da tela cheia
     window.location.href = target;  // beforeunload avisa se houver alterações não salvas
     return true;
   }
@@ -433,4 +436,123 @@
   document.querySelectorAll("[data-select-on-focus]").forEach(function (input) {
     input.addEventListener("focus", function () { input.select(); });
   });
+})();
+
+// Relatório final: abre a janela de impressão do navegador (dali sai o PDF).
+(function () {
+  document.querySelectorAll("[data-print]").forEach(function (button) {
+    button.addEventListener("click", function () { window.print(); });
+  });
+})();
+
+// Moderação: colunas recolhíveis, tela inteira e troca de cenário sem recarregar
+// (anterior/próximo, lista lateral, J/K, Só A/B), para não sair da tela cheia.
+(function () {
+  var shell = document.querySelector(".mod-review");
+  if (!shell) return;
+  function stored(key) { try { return localStorage.getItem("review-panel-" + key); } catch (_) { return null; } }
+  function store(key, value) { try { localStorage.setItem("review-panel-" + key, value); } catch (_) { /* opcional */ } }
+  function focusOn() { return shell.getAttribute("data-focus") === "on"; }
+
+  // Estado dos botões, refeito a cada troca de conteúdo.
+  function sync() {
+    ["nav", "tools"].forEach(function (key) {
+      var closed = shell.getAttribute("data-" + key) === "closed";
+      document.querySelectorAll('[data-panel-toggle="' + key + '"]').forEach(function (button) {
+        button.setAttribute("aria-expanded", closed ? "false" : "true");
+        button.setAttribute("aria-pressed", closed ? "true" : "false");
+      });
+    });
+    document.querySelectorAll("[data-fullscreen]").forEach(function (button) {
+      button.setAttribute("aria-pressed", focusOn() ? "true" : "false");
+      var label = button.querySelector("[data-fullscreen-label]");
+      if (label) label.textContent = focusOn() ? "Sair da tela inteira" : "Tela inteira";
+    });
+  }
+  function setPanel(key, closed) {
+    if (closed) { shell.setAttribute("data-" + key, "closed"); } else { shell.removeAttribute("data-" + key); }
+  }
+  function setFocus(on) {
+    if (on) { shell.setAttribute("data-focus", "on"); } else { shell.removeAttribute("data-focus"); }
+    document.documentElement.classList.toggle("is-focus", on);
+    try { sessionStorage.setItem("review-focus", on ? "on" : "off"); } catch (_) { /* opcional */ }
+    sync();
+  }
+  setPanel("nav", stored("nav") === "closed");
+  setPanel("tools", stored("tools") === "closed");
+  // Depois de enviar um formulário (a página recarrega), a comparação continua ocupando a janela.
+  var keepFocus = false;
+  try { keepFocus = sessionStorage.getItem("review-focus") === "on"; } catch (_) { /* opcional */ }
+  setFocus(keepFocus);
+
+  document.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-panel-toggle]");
+    if (toggle) {
+      var key = toggle.getAttribute("data-panel-toggle");
+      var closed = shell.getAttribute("data-" + key) !== "closed";
+      setPanel(key, closed);
+      store(key, closed ? "closed" : "open");
+      sync();
+      return;
+    }
+    if (event.target.closest("[data-fullscreen]")) {
+      var on = !focusOn();
+      setFocus(on);
+      if (on && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () { /* fica só o modo foco */ });
+      } else if (!on && document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+      return;
+    }
+    // Links para outro cenário (ou Só A / Só B / domínio) dentro da tela: troca sem recarregar.
+    var link = event.target.closest("a[href]");
+    if (!link || !shell.contains(link) || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    var url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || !DETAIL.test(url.pathname)) {
+      try { sessionStorage.setItem("review-focus", "off"); } catch (_) { /* opcional */ }  // saiu da comparação
+      return;
+    }
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;  // âncora na mesma tela
+    event.preventDefault();
+    load(url.href, true);
+  });
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && focusOn()) setFocus(false);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && focusOn() && !document.fullscreenElement) setFocus(false);
+  });
+
+  var DETAIL = /^\/moderacao\/cenarios\/[^/]+\/$/;
+  var loading = false;
+  function load(url, push) {
+    if (loading) return;
+    loading = true;
+    shell.setAttribute("aria-busy", "true");
+    var request = new XMLHttpRequest();  // responseType "document": o navegador analisa o HTML sem executar scripts
+    request.open("GET", url);
+    request.responseType = "document";
+    request.onload = function () {
+      loading = false;
+      shell.removeAttribute("aria-busy");
+      var doc = request.response;
+      var fresh = doc && request.status === 200 ? doc.querySelector(".mod-review") : null;
+      if (!fresh) { location.href = url; return; }
+      shell.replaceChildren.apply(shell, Array.prototype.map.call(fresh.childNodes, function (node) { return document.importNode(node, true); }));
+      document.title = doc.title;
+      if (push) history.pushState({ moderation: true }, "", url);
+      var target = new URL(url).hash;
+      var anchor = target ? document.getElementById(target.slice(1)) : null;
+      if (anchor) { anchor.scrollIntoView({ block: "start" }); } else { var panes = shell.querySelector(".mr-panes"); if (panes) panes.scrollTop = 0; }
+      sync();
+    };
+    request.onerror = function () { loading = false; location.href = url; };
+    request.send();
+  }
+  window.reviewNavigate = function (url) { load(new URL(url, location.href).href, true); return true; };
+  window.addEventListener("popstate", function () {
+    if (DETAIL.test(location.pathname)) load(location.href, false);
+  });
+  sync();
 })();

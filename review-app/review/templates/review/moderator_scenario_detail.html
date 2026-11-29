@@ -4,7 +4,7 @@
 <div class="mod-review" data-view="{{ view }}">
 
   {# ---------- Coluna esquerda: quem observar, domínio e cenário ---------- #}
-  <aside class="mr-nav" aria-label="Escolher o que observar">
+  <aside class="mr-nav" id="mr-nav" aria-label="Escolher o que observar">
     <section class="mr-block">
       <h2 class="mr-label">Observar</h2>
       <div class="mr-seg" role="group" aria-label="Avaliador observado">
@@ -44,12 +44,17 @@
       <nav class="mr-head-nav pager" aria-label="Navegação entre cenários" data-prev="{% if previous_id %}{% url 'moderator_scenario_detail' previous_id %}{% endif %}" data-next="{% if next_id %}{% url 'moderator_scenario_detail' next_id %}{% endif %}">
         <a href="{% url 'moderator_scenario_list' %}">← Todos os cenários</a>
         <span class="muted small">{{ position }} de {{ total }}</span>
+        <span class="mr-panel-toggles">
+          <button type="button" class="btn ghost small" data-panel-toggle="nav" aria-controls="mr-nav" aria-expanded="true" title="Recolher ou mostrar a lista de cenários"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg> Lista</button>
+          <button type="button" class="btn ghost small" data-panel-toggle="tools" aria-controls="mr-tools" aria-expanded="true" title="Recolher ou mostrar as ferramentas da moderação">Ferramentas <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+          <button type="button" class="btn ghost small" data-fullscreen aria-pressed="false" title="Mostrar só a comparação na tela inteira (Esc para sair)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> <span data-fullscreen-label>Tela inteira</span></button>
+        </span>
         <span class="mr-head-steps">{% if previous_id %}<a class="btn ghost small" href="{% url 'moderator_scenario_detail' previous_id %}" aria-label="Cenário anterior: {{ previous_id }}">‹ Anterior</a>{% endif %}{% if next_id %}<a class="btn ghost small" href="{% url 'moderator_scenario_detail' next_id %}" aria-label="Próximo cenário: {{ next_id }}">Próximo ›</a>{% endif %}</span>
       </nav>
       <div class="mr-head-main">
         <div>
           <span class="id">{{ scenario.id }}</span>
-          <h1>{{ scenario.name }}</h1>
+          <h1 title="{{ scenario.name }}">{{ scenario.name }}</h1>
           <div class="tags"><span class="flow">{{ scenario.domain_name }}</span><span class="flow">{{ scenario.flow_type }}</span></div>
         </div>
         <dl class="mr-status">
@@ -73,11 +78,11 @@
       </dl>
     </details>
 
+    {# Uma rolagem só: cada passo é uma linha, com A e B alinhados lado a lado. #}
     <div class="mr-panes" data-count="{{ shown_panes|length }}">
-      {% for pane in shown_panes %}
-      {% with evaluation=pane.evaluation %}
-      <section class="mr-pane" id="pane-{{ pane.letter }}" aria-label="{{ pane.name }}">
-        <header class="mr-pane-head">
+      <div class="mr-row mr-row-head">
+        {% for pane in shown_panes %}{% with evaluation=pane.evaluation %}
+        <header class="mr-pane-head" id="pane-{{ pane.letter }}" aria-label="{{ pane.name }}">
           <span class="pane-letter">{{ pane.label }}</span>
           <div class="mr-pane-who">
             <strong>{% if pane.evaluator %}{{ pane.name }}{% else %}Vaga livre · Avaliador {{ pane.label }}{% endif %}</strong>
@@ -85,49 +90,83 @@
           </div>
           {% if evaluation %}<span class="badge {{ evaluation.verdict }}">{{ evaluation.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}
         </header>
+        {% endwith %}{% endfor %}
+      </div>
 
-        <div class="mr-pane-scroll">
-          <section class="mr-general">
+      <div class="mr-row">
+        {% for pane in shown_panes %}
+          <section class="mr-cell mr-general">
             <h3 class="step-label">Comentário geral</h3>
-            {% if evaluation and evaluation.comment %}<p>{{ evaluation.comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário geral.</p>{% endif %}
+            {% if pane.evaluation and pane.evaluation.comment %}<p>{{ pane.evaluation.comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário geral.</p>{% endif %}
           </section>
+        {% endfor %}
+      </div>
 
-          <ol class="timeline">
-            {% for step, comment, step_notes in pane.steps %}
-              <li id="{{ pane.letter }}-passo-{{ step.number }}" class="{% if comment %}has-comment{% endif %}">
-                <span class="step-num" aria-hidden="true">{{ step.number }}</span>
-                <div class="step-action">{{ step.action }}</div>
-                {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
-                <div class="mr-answer{% if not comment %} empty{% endif %}">
-                  <span class="step-label">Comentário de {{ pane.name }}</span>
-                  {% if comment %}<p>{{ comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário neste passo.</p>{% endif %}
-                </div>
-                {% include "review/_step_evidence.html" %}
-                {% for note in step_notes %}<div class="mr-note"><span class="step-label">Moderação · {{ note.created_at|date:"d/m H:i" }}</span><p>{{ note.body|linebreaksbr }}</p></div>{% endfor %}
-                <details class="step-comment mr-note-form">
-                  <summary>Comentar este passo</summary>
-                  <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">{% csrf_token %}
-                    <input type="hidden" name="step" value="{{ step.number }}"><input type="hidden" name="target" value="{{ pane.letter }}">
-                    <input type="hidden" name="next" value="{{ request.path }}#{{ pane.letter }}-passo-{{ step.number }}">
-                    <label class="visually-hidden" for="nota-{{ pane.letter }}-{{ step.number }}">Comentário da moderação sobre o passo {{ step.number }} de {{ pane.name }}</label>
-                    <textarea id="nota-{{ pane.letter }}-{{ step.number }}" name="body" rows="2" maxlength="4000" placeholder="Comentário sobre a resposta de {{ pane.name }} neste passo…" required></textarea>
-                    <button type="submit" class="btn small secondary">Registrar</button>
-                  </form>
-                </details>
-              </li>
-            {% empty %}
-              <li class="muted">Sem passos registrados.</li>
-            {% endfor %}
-          </ol>
-        </div>
-      </section>
-      {% endwith %}
+      {% for step, cells in rows %}
+      <div class="mr-row mr-step-row">
+        {% for pane, comment, step_notes in cells %}
+          <div class="mr-cell" id="{{ pane.letter }}-passo-{{ step.number }}">
+            <ol class="timeline"><li class="{% if comment %}has-comment{% endif %}">
+              <span class="step-num" aria-hidden="true">{{ step.number }}</span>
+              <div class="step-action">{{ step.action }}</div>
+              {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
+              <div class="mr-answer{% if not comment %} empty{% endif %}">
+                <span class="step-label">Comentário de {{ pane.name }}</span>
+                {% if comment %}<p>{{ comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário neste passo.</p>{% endif %}
+              </div>
+              {% include "review/_step_evidence.html" %}
+              {% for note in step_notes %}<div class="mr-note"><span class="step-label">Moderação · {{ note.created_at|date:"d/m H:i" }}</span><p>{{ note.body|linebreaksbr }}</p></div>{% endfor %}
+              <details class="step-comment mr-note-form">
+                <summary>Comentar este passo</summary>
+                <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">{% csrf_token %}
+                  <input type="hidden" name="step" value="{{ step.number }}"><input type="hidden" name="target" value="{{ pane.letter }}">
+                  <input type="hidden" name="next" value="{{ request.path }}#{{ pane.letter }}-passo-{{ step.number }}">
+                  <label class="visually-hidden" for="nota-{{ pane.letter }}-{{ step.number }}">Comentário da moderação sobre o passo {{ step.number }} de {{ pane.name }}</label>
+                  <textarea id="nota-{{ pane.letter }}-{{ step.number }}" name="body" rows="2" maxlength="4000" placeholder="Comentário sobre a resposta de {{ pane.name }} neste passo…" required></textarea>
+                  <button type="submit" class="btn small secondary">Registrar</button>
+                </form>
+              </details>
+            </li></ol>
+          </div>
+        {% endfor %}
+      </div>
+      {% empty %}
+        <p class="muted mr-empty">Sem passos registrados.</p>
       {% endfor %}
     </div>
   </div>
 
   {# ---------- Coluna direita: ferramentas da moderação ---------- #}
-  <aside class="mr-tools" aria-label="Ferramentas da moderação">
+  <aside class="mr-tools" id="mr-tools" aria-label="Ferramentas da moderação">
+    <section class="mr-tool mr-decision" id="veredito-final">
+      <h2 class="mr-label">Veredito final</h2>
+      {% if decision %}
+        <p class="mr-decision-now"><span class="badge big {{ decision.verdict }}">{{ decision.get_verdict_display }}</span><span class="muted small">em {{ decision.created_at|date:"d/m/Y H:i" }}</span></p>
+        {% if decision.reason %}<p class="small">{{ decision.reason|linebreaksbr }}</p>{% endif %}
+      {% elif consensus %}
+        <p class="muted small">A e B concordam. Confirme o veredito ou escolha outro.</p>
+      {% elif both %}
+        <p class="muted small">A e B divergem. Decida qual veredito vale para este cenário.</p>
+      {% else %}
+        <p class="muted small">Ainda falta a avaliação de um dos avaliadores.</p>
+      {% endif %}
+      <details class="mr-tool-item"{% if not decision %} open{% endif %}>
+        <summary>{% if decision %}Alterar veredito{% else %}Registrar veredito{% endif %}</summary>
+        <form method="post" action="{% url 'moderator_decide' scenario.id %}" class="mr-decision-form">
+          {% csrf_token %}
+          <fieldset class="bare">
+            <legend class="visually-hidden">Veredito final</legend>
+            {% for value, label in verdict_choices %}
+              <label class="mr-choice {{ value }}"><input type="radio" name="final_verdict" value="{{ value }}" required{% if decision and decision.verdict == value or not decision and consensus == value %} checked{% endif %}><span class="dot" aria-hidden="true"></span>{{ label }}</label>
+            {% endfor %}
+          </fieldset>
+          <label class="visually-hidden" for="decision-reason">Justificativa</label>
+          <textarea id="decision-reason" name="reason" rows="2" maxlength="2000" placeholder="Justificativa (opcional)…"></textarea>
+          <button type="submit" class="btn small">Registrar veredito final</button>
+        </form>
+      </details>
+    </section>
+
     <section class="mr-tool" id="notas">
       <h2 class="mr-label">Comentário geral da moderação</h2>
       {% for note in general_notes %}<div class="mr-note"><span class="step-label">{{ note.created_at|date:"d/m/Y H:i" }}</span><p>{{ note.body|linebreaksbr }}</p></div>{% endfor %}

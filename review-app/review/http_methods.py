@@ -8,6 +8,7 @@ POST_ONLY_URLS = frozenset({
     "evaluator_send",
     "moderator_send",
     "moderator_note",
+    "moderator_decide",
     "request_revision",
     "cancel_request",
     "csp_report",

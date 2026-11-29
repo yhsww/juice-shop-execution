@@ -1,0 +1,78 @@
+{% extends "review/base.html" %}{% load review_extras %}
+{% block title %}Relatório final{% endblock %}
+{% block content %}
+<article class="report">
+  <header class="page-head report-head">
+    <div>
+      <h1>Relatório final</h1>
+      <p class="muted">Avaliação cruzada dos {{ summary.total }} cenários · {{ name_a }} e {{ name_b }} · gerado em {{ generated_at|date:"d/m/Y H:i" }}</p>
+    </div>
+    <div class="report-actions">
+      <button type="button" class="btn secondary" data-print>Imprimir ou salvar PDF</button>
+      <a class="btn" href="{% url 'moderator_report_csv' %}">Baixar CSV</a>
+    </div>
+  </header>
+
+  {% if summary.finished %}
+    <p class="banner agree" role="status">Avaliação concluída: todos os {{ summary.total }} cenários têm veredito final.</p>
+  {% else %}
+    <p class="banner" role="status">Em andamento: {{ summary.final_done }} de {{ summary.total }} cenários com veredito final. Os pendentes aparecem marcados na lista.</p>
+  {% endif %}
+
+  <section class="report-section" aria-labelledby="r-resumo">
+    <h2 id="r-resumo">Resumo</h2>
+    <div class="stats">
+      <div class="stat"><div class="label">Avaliados por A e B</div><div class="value">{{ summary.both }}<small> de {{ summary.total }}</small></div></div>
+      <div class="stat"><div class="label">Concordância entre A e B</div><div class="value">{% if summary.agreement is not None %}{{ summary.agreement }}%{% else %}—{% endif %}</div><div class="muted small">{{ summary.agree }} iguais · {{ summary.diverge }} diferentes</div></div>
+      <div class="stat"><div class="label">Kappa de Cohen</div><div class="value">{% if summary.kappa is not None %}{{ summary.kappa|floatformat:2 }}{% else %}—{% endif %}</div><div class="muted small">{{ summary.kappa_label }}</div></div>
+      <div class="stat"><div class="label">Divergências decididas</div><div class="value">{{ summary.diverge_decided }}<small> de {{ summary.diverge }}</small></div></div>
+    </div>
+  </section>
+
+  <section class="report-section" aria-labelledby="r-final">
+    <h2 id="r-final">Veredito final</h2>
+    <ul class="report-final">
+      {% for value, label, count in summary.final %}<li><span class="badge {{ value }}">{{ label }}</span><strong>{{ count }}</strong></li>{% endfor %}
+      <li><span class="badge pending">Pendente</span><strong>{{ summary.pending }}</strong></li>
+    </ul>
+  </section>
+
+  <section class="report-section" aria-labelledby="r-dominios">
+    <h2 id="r-dominios">Por domínio</h2>
+    <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Domínio</th><th class="num">Cenários</th><th class="num">Avaliados por A e B</th><th class="num">Concordância</th><th class="num">Kappa</th>{% for value, label, count in summary.final %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for d in domains %}
+            <tr><td>{{ d.name }}</td><td class="num">{{ d.total }}</td><td class="num">{{ d.both }}</td><td class="num">{% if d.agreement is not None %}{{ d.agreement }}%{% else %}—{% endif %}</td><td class="num">{% if d.kappa is not None %}{{ d.kappa|floatformat:2 }}{% else %}—{% endif %}</td>{% for value, label, count in d.final %}<td class="num">{{ count }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="report-section" aria-labelledby="r-cenarios">
+    <h2 id="r-cenarios">Cenários</h2>
+    {% for d in domains %}
+      <h3 class="report-domain">{{ d.name }} <span class="muted small">{{ d.total }} cenários</span></h3>
+      <div class="table-scroll">
+        <table class="data report-table">
+          <thead><tr><th class="w-120">Cenário</th><th>Nome</th><th class="w-150">{{ name_a }}</th><th class="w-150">{{ name_b }}</th><th class="w-200">Veredito final</th><th>Justificativa</th></tr></thead>
+          <tbody>
+            {% for r in d.rows %}
+              <tr class="{% if not r.final %}pending-row{% endif %}">
+                <td class="mono"><a href="{% url 'moderator_scenario_detail' r.scenario.id %}">{{ r.scenario.id }}</a></td>
+                <td>{{ r.scenario.name }}</td>
+                <td>{% if r.a %}<span class="badge {{ r.a.verdict }}">{{ r.a.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</td>
+                <td>{% if r.b %}<span class="badge {{ r.b.verdict }}">{{ r.b.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</td>
+                <td>{% if r.final %}<span class="badge {{ r.final }}">{{ r.final_label }}</span><div class="muted small">{{ r.source }}</div>{% else %}<span class="badge pending">Pendente</span>{% endif %}</td>
+                <td class="small">{% if r.decision.reason %}{{ r.decision.reason|linebreaksbr }}{% elif r.state == "divergem" and not r.decision %}<span class="muted">A e B divergem: falta decidir.</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  </section>
+</article>
+{% endblock %}

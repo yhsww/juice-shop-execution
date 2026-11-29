@@ -24,7 +24,7 @@ from .audit import client_ip, record, require_role
 from .context import evaluator_name
 from .forms import VERDICT_GUIDE, EvaluationForm, InviteSignupForm
 from .invites import role_taken
-from .models import AuditEvent, Evaluation, EvaluationRevision, Invite, ModeratorNote, RevisionRequest, User
+from .models import AuditEvent, Evaluation, EvaluationRevision, FinalDecision, Invite, ModeratorNote, RevisionRequest, User
 
 EVALUATORS = (User.Role.EVALUATOR_A, User.Role.EVALUATOR_B)
 STATUS_FILTERS = {"pendente", "avaliado", "revisao"}
@@ -520,6 +520,12 @@ def moderator_scenario_detail(request, scenario_id: str):
         "view": view,
         "panes": panes,
         "shown_panes": [p for p in panes if p["shown"]],
+        # Uma linha por passo, com a resposta de cada avaliador exibido lado a lado.
+        "rows": [(step, [(p, p["steps"][i][1], p["steps"][i][2]) for p in panes if p["shown"]])
+                 for i, step in enumerate(scenario.steps)],
+        "decision": FinalDecision.objects.filter(scenario_id=scenario.id).order_by("-created_at", "-pk").first(),
+        "verdict_choices": Evaluation.Verdict.choices,
+        "consensus": evaluation_a.verdict if (evaluation_a and evaluation_b and evaluation_a.verdict == evaluation_b.verdict) else "",
         "general_notes": [n for n in notes if not n.step],
         "older_notes": [n for n in notes if n.step and n.target not in ("a", "b")],
         "message_form": chat.MessageForm(),
