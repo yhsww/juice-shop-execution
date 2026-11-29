@@ -8,7 +8,7 @@
 <section class="stats" aria-label="Indicadores">
   {% for e in evaluators %}
     <a class="stat stat-link" href="{% url 'moderator_dashboards_section' 'avaliadores' %}">
-      <div class="label">Avaliador {{ e.label }}{% if e.user %} · {{ e.user.get_full_name|default:e.user.username }}{% endif %}</div>
+      <div class="label">{% if e.user %}{{ e.user.get_full_name|default:e.user.username }}{% else %}Avaliador {{ e.label }}{% endif %}</div>
       <div class="value">{{ e.done }}<small> de {{ total }}</small></div>
       <div class="meter" aria-hidden="true"><span data-progress="{% widthratio e.done total 100 %}" style="width:{% widthratio e.done total 100 %}%"></span></div>
     </a>

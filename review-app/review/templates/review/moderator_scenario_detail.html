@@ -53,7 +53,7 @@
           <div class="tags"><span class="flow">{{ scenario.domain_name }}</span><span class="flow">{{ scenario.flow_type }}</span></div>
         </div>
         <dl class="mr-status">
-          {% for pane in panes %}<div><dt>Avaliador {{ pane.label }}</dt><dd>{% if pane.evaluation %}<span class="badge {{ pane.evaluation.verdict }}">{{ pane.evaluation.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</dd></div>{% endfor %}
+          {% for pane in panes %}<div><dt>{{ pane.name }}</dt><dd>{% if pane.evaluation %}<span class="badge {{ pane.evaluation.verdict }}">{{ pane.evaluation.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</dd></div>{% endfor %}
           <div><dt>Resultado</dt><dd>{% if both %}<span class="banner-mini {% if agree %}agree{% else %}diverge{% endif %}">{% if agree %}Vereditos iguais{% else %}Vereditos diferentes{% endif %}</span>{% else %}<span class="muted small">Aguardando</span>{% endif %}</dd></div>
         </dl>
       </div>
@@ -76,11 +76,11 @@
     <div class="mr-panes" data-count="{{ shown_panes|length }}">
       {% for pane in shown_panes %}
       {% with evaluation=pane.evaluation %}
-      <section class="mr-pane" id="pane-{{ pane.letter }}" aria-label="Avaliador {{ pane.label }}">
+      <section class="mr-pane" id="pane-{{ pane.letter }}" aria-label="{{ pane.name }}">
         <header class="mr-pane-head">
           <span class="pane-letter">{{ pane.label }}</span>
           <div class="mr-pane-who">
-            <strong>{% if pane.evaluator %}{{ pane.evaluator.get_full_name|default:pane.evaluator.username }}{% else %}Vaga livre{% endif %}</strong>
+            <strong>{% if pane.evaluator %}{{ pane.name }}{% else %}Vaga livre · Avaliador {{ pane.label }}{% endif %}</strong>
             <span class="muted small">{% if evaluation %}Atualizado em {{ evaluation.updated_at|date:"d/m/Y H:i" }}{% else %}Ainda não avaliou{% endif %}</span>
           </div>
           {% if evaluation %}<span class="badge {{ evaluation.verdict }}">{{ evaluation.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}
@@ -99,7 +99,7 @@
                 <div class="step-action">{{ step.action }}</div>
                 {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
                 <div class="mr-answer{% if not comment %} empty{% endif %}">
-                  <span class="step-label">Comentário de {{ pane.label }}</span>
+                  <span class="step-label">Comentário de {{ pane.name }}</span>
                   {% if comment %}<p>{{ comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário neste passo.</p>{% endif %}
                 </div>
                 {% include "review/_step_evidence.html" %}
@@ -109,8 +109,8 @@
                   <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">{% csrf_token %}
                     <input type="hidden" name="step" value="{{ step.number }}"><input type="hidden" name="target" value="{{ pane.letter }}">
                     <input type="hidden" name="next" value="{{ request.path }}#{{ pane.letter }}-passo-{{ step.number }}">
-                    <label class="visually-hidden" for="nota-{{ pane.letter }}-{{ step.number }}">Comentário da moderação sobre o passo {{ step.number }} do avaliador {{ pane.label }}</label>
-                    <textarea id="nota-{{ pane.letter }}-{{ step.number }}" name="body" rows="2" maxlength="4000" placeholder="Comentário sobre a resposta de {{ pane.label }} neste passo…" required></textarea>
+                    <label class="visually-hidden" for="nota-{{ pane.letter }}-{{ step.number }}">Comentário da moderação sobre o passo {{ step.number }} de {{ pane.name }}</label>
+                    <textarea id="nota-{{ pane.letter }}-{{ step.number }}" name="body" rows="2" maxlength="4000" placeholder="Comentário sobre a resposta de {{ pane.name }} neste passo…" required></textarea>
                     <button type="submit" class="btn small secondary">Registrar</button>
                   </form>
                 </details>
@@ -145,8 +145,8 @@
     </section>
 
     {% for pane in shown_panes %}
-    <section class="mr-tool" aria-label="Avaliador {{ pane.label }}">
-      <h2 class="mr-label"><span class="pane-letter">{{ pane.label }}</span> Avaliador {{ pane.label }}</h2>
+    <section class="mr-tool" aria-label="{{ pane.name }}">
+      <h2 class="mr-label"><span class="pane-letter">{{ pane.label }}</span> {{ pane.name }}</h2>
       {% if pane.evaluator %}
         <details class="mr-tool-item" id="revisao-{{ pane.letter }}"{% if pane.request %} open{% endif %}>
           <summary>Pedido de revisão{% if pane.request %} <span class="badge pending">em aberto</span>{% endif %}</summary>
@@ -166,7 +166,7 @@
         <details class="mr-tool-item" id="conversa-{{ pane.letter }}"{% if pane.chat.messages %} open{% endif %}>
           <summary>Conversa{% if pane.chat.messages %} <span class="muted small">{{ pane.chat.messages|length }}</span>{% endif %}</summary>
           {% url 'moderator_send' scenario.id pane.letter as send_url %}
-          {% include "review/_chat.html" with chat=pane.chat action=send_url me_is_moderator=True other_label="Avaliador "|add:pane.label chat_id=pane.letter hint="Nenhuma mensagem." %}
+          {% include "review/_chat.html" with chat=pane.chat action=send_url me_is_moderator=True other_label=pane.name chat_id=pane.letter hint="Nenhuma mensagem." %}
         </details>
         {% if pane.revisions %}
         <details class="mr-tool-item">

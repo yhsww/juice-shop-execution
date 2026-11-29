@@ -19,7 +19,7 @@
     <input type="search" placeholder="Buscar por ID ou nome…" data-search autocomplete="off">
   </label>
   <label class="evaluator-filter"><span class="visually-hidden">Filtrar avaliações</span><select data-evaluator-list-filter>
-    <option value="all">Todos os avaliadores</option><option value="a">Avaliador A avaliou</option><option value="b">Avaliador B avaliou</option><option value="both">Ambos avaliaram</option><option value="none">Nenhum avaliou</option>
+    <option value="all">Todos os avaliadores</option><option value="a">{{ name_a }} avaliou</option><option value="b">{{ name_b }} avaliou</option><option value="both">Ambos avaliaram</option><option value="none">Nenhum avaliou</option>
   </select></label>
 </div>
 <div class="chips tight" aria-label="Domínio">
@@ -40,8 +40,8 @@
             <span class="body"><span class="title">{{ scenario.name }}</span><br><span class="meta">{{ scenario.actor }}</span></span>
             <span class="flow-cell"><span class="flow">{{ scenario.flow_type }}</span></span>
             <span class="verdicts">
-              <span class="badge {% if a %}{{ a.verdict }}{% else %}pending{% endif %}" title="Avaliador A">A · {% if a %}{{ a.get_verdict_display }}{% else %}Pendente{% endif %}</span>
-              <span class="badge {% if b %}{{ b.verdict }}{% else %}pending{% endif %}" title="Avaliador B">B · {% if b %}{{ b.get_verdict_display }}{% else %}Pendente{% endif %}</span>
+              <span class="badge {% if a %}{{ a.verdict }}{% else %}pending{% endif %}" title="{{ name_a }}">A · {% if a %}{{ a.get_verdict_display }}{% else %}Pendente{% endif %}</span>
+              <span class="badge {% if b %}{{ b.verdict }}{% else %}pending{% endif %}" title="{{ name_b }}">B · {% if b %}{{ b.get_verdict_display }}{% else %}Pendente{% endif %}</span>
             </span>
           </a>
         </li>

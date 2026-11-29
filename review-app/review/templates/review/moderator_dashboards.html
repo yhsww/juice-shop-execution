@@ -23,12 +23,12 @@
 {# ---------- Indicadores ---------- #}
 <section class="stats" aria-label="Indicadores">
   <article class="stat">
-    <div class="label">Avaliador A</div>
+    <div class="label">{{ name_a }}</div>
     <div class="value">{{ a.done }}<small> de {{ total }}</small></div>
     <div class="meter" aria-hidden="true"><span data-progress="{% widthratio a.done total 100 %}" style="width:{% widthratio a.done total 100 %}%"></span></div>
   </article>
   <article class="stat">
-    <div class="label">Avaliador B</div>
+    <div class="label">{{ name_b }}</div>
     <div class="value">{{ b.done }}<small> de {{ total }}</small></div>
     <div class="meter" aria-hidden="true"><span data-progress="{% widthratio b.done total 100 %}" style="width:{% widthratio b.done total 100 %}%"></span></div>
   </article>
@@ -60,8 +60,8 @@
 
 {% if section == "avaliadores" %}
 <section class="card">
-  {% include "review/_dist_row.html" with name="A" d=a total=total %}
-  {% include "review/_dist_row.html" with name="B" d=b total=total %}
+  {% include "review/_dist_row.html" with name=name_a d=a total=total %}
+  {% include "review/_dist_row.html" with name=name_b d=b total=total %}
   <ul class="legend" aria-label="Legenda">
     <li><span class="swatch conforme"></span>Conforme</li>
     <li><span class="swatch ressalvas"></span>Com ressalvas</li>
@@ -73,7 +73,7 @@
 {% if section == "dominios" %}
 <div class="table-scroll">
 <table class="data domain-table">
-  <thead><tr><th>Domínio</th><th>Avaliador A</th><th>Avaliador B</th><th class="w-120">Concordância</th><th class="w-150">Kappa</th></tr></thead>
+  <thead><tr><th>Domínio</th><th>{{ name_a }}</th><th>{{ name_b }}</th><th class="w-120">Concordância</th><th class="w-150">Kappa</th></tr></thead>
   <tbody>
   {% for d in domains %}
     <tr>
@@ -92,7 +92,7 @@
 {% if section == "cenarios" %}
 <div class="table-scroll">
 <table class="data">
-  <thead><tr><th class="w-120">Cenário</th><th>Nome</th><th class="w-200">Avaliador A</th><th class="w-200">Avaliador B</th><th class="w-130">Situação</th></tr></thead>
+  <thead><tr><th class="w-120">Cenário</th><th>Nome</th><th class="w-200">{{ name_a }}</th><th class="w-200">{{ name_b }}</th><th class="w-130">Situação</th></tr></thead>
   <tbody>
   {% for scenario, ea, eb, state in scenario_rows %}
     <tr>

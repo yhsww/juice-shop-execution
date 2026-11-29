@@ -19,7 +19,7 @@
     <section class="card team-slot" aria-labelledby="slot-{{ slot.letter }}">
       <div class="team-slot-head">
         <span class="pane-letter">{{ slot.letter }}</span>
-        <h2 id="slot-{{ slot.letter }}">{{ slot.label }}</h2>
+        <div class="team-slot-title"><h2 id="slot-{{ slot.letter }}">{% if slot.user %}{{ slot.user.get_full_name|default:slot.user.username }}{% else %}{{ slot.label }}{% endif %}</h2>{% if slot.user %}<span class="muted small">{{ slot.label }}</span>{% endif %}</div>
         {% if slot.user %}<span class="badge ok">Ativo</span>{% else %}<span class="badge">Vaga livre</span>{% endif %}
       </div>
 

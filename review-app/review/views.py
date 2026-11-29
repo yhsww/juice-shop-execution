@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from . import catalog, charts, chat, metrics, moderation, throttle
 from .audit import client_ip, record, require_role
+from .context import evaluator_name
 from .forms import VERDICT_GUIDE, EvaluationForm, InviteSignupForm
 from .invites import role_taken
 from .models import AuditEvent, Evaluation, EvaluationRevision, Invite, ModeratorNote, RevisionRequest, User
@@ -28,6 +29,13 @@ from .models import AuditEvent, Evaluation, EvaluationRevision, Invite, Moderato
 EVALUATORS = (User.Role.EVALUATOR_A, User.Role.EVALUATOR_B)
 STATUS_FILTERS = {"pendente", "avaliado", "revisao"}
 MODERATOR_STATUS_FILTERS = {"concordam", "divergem", "incompleto"}
+
+
+def _short(name: str, size: int = 14) -> str:
+    """Rótulo no fim da linha do gráfico: cabe na margem direita."""
+    return name if len(name) <= size else name[: size - 1] + "…"
+
+
 MODERATOR_VIEWS = ("ambos", "a", "b")  # quem a moderação observa no cenário
 
 
@@ -485,6 +493,7 @@ def moderator_scenario_detail(request, scenario_id: str):
         panes.append({
             "label": label,
             "letter": letter,
+            "name": (evaluator.get_full_name() or evaluator.username) if evaluator else f"Avaliador {label}",
             "shown": view in ("ambos", letter),
             "evaluator": evaluator,
             "evaluation": evaluation,
@@ -636,7 +645,8 @@ def _timeline(ids, verdicts) -> dict:
             agreement_pts.append((day, 100 * share))
 
     progress = charts.layout(
-        [charts.Series("a", "Avaliador A", progress_a), charts.Series("b", "Avaliador B", progress_b)],
+        [charts.Series("a", _short(evaluator_name(User.Role.EVALUATOR_A)), progress_a),
+         charts.Series("b", _short(evaluator_name(User.Role.EVALUATOR_B)), progress_b)],
         y_max=len(ids), width=500, height=260,
     )
     agreement = charts.layout([charts.Series("agree", "Concordância", agreement_pts, unit="%")],

@@ -26,8 +26,8 @@
       <div class="cmp-grid" role="table" aria-label="Comentários de {{ block.scenario.id }}">
         <div class="cmp-row cmp-cols" role="row">
           <span role="columnheader"></span>
-          <span role="columnheader">Avaliador A {% if block.a %}<span class="badge {{ block.a.verdict }}">{{ block.a.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
-          <span role="columnheader">Avaliador B {% if block.b %}<span class="badge {{ block.b.verdict }}">{{ block.b.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
+          <span role="columnheader">{{ name_a }} {% if block.a %}<span class="badge {{ block.a.verdict }}">{{ block.a.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
+          <span role="columnheader">{{ name_b }} {% if block.b %}<span class="badge {{ block.b.verdict }}">{{ block.b.get_verdict_display }}</span>{% else %}<span class="badge pending">Pendente</span>{% endif %}</span>
           <span role="columnheader">Moderação</span>
         </div>
         {% for row in block.rows %}

@@ -1239,6 +1239,8 @@ html { scroll-padding-top: calc(var(--topbar-h) + 80px); }
 .topbar .role, .topbar .muted, .topbar small { color: var(--top-muted); }
 
 /* ---------- Avaliadores (moderador) ---------- */
+.team-slot-title { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.team-slot-title h2 { margin: 0; }
 .team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .team-slot { display: grid; gap: var(--space-3); align-content: start; }
 .team-slot-head { display: flex; align-items: center; gap: var(--space-3); }
@@ -1365,6 +1367,8 @@ table tbody tr:nth-child(n+5) { animation-delay: .1s; }
 .auth-form-inner { animation: reveal-up .45s cubic-bezier(.2, .8, .2, 1) .1s both; }
 .auth-copy { animation: reveal-up .5s cubic-bezier(.2, .8, .2, 1) both; }
 .auth-scene-wrap { animation: fruit-in .7s cubic-bezier(.2, .8, .2, 1) .15s both; }
+/* A laranja da entrada flutua devagar; o anel em volta fica parado. */
+.auth-scene { animation: fruit-float 7s ease-in-out .9s infinite; transform-origin: 50% 53%; }
 .error-mark { animation: fruit-in .6s cubic-bezier(.2, .8, .2, 1) both, fruit-float 6s ease-in-out .6s infinite; }
 .error-page > :not(.error-mark) { animation: reveal-up .4s ease-out .15s both; }
 .badge, .banner-mini { transition: transform .15s ease; }
@@ -1372,7 +1376,7 @@ table tbody tr:nth-child(n+5) { animation-delay: .1s; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes chart-wipe { from { clip-path: inset(0 100% 0 0); opacity: .3; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  main.wrap > *, .stats > *, .scenario-list > *, .compact-list > li, .team-grid > *, table tbody tr, .stacked .seg, .line-chart .series, .auth-form-inner, .auth-copy, .auth-scene-wrap, .error-mark, .error-page > * { animation: none !important; }
+  main.wrap > *, .stats > *, .scenario-list > *, .compact-list > li, .team-grid > *, table tbody tr, .stacked .seg, .line-chart .series, .auth-form-inner, .auth-copy, .auth-scene-wrap, .auth-scene, .error-mark, .error-page > * { animation: none !important; }
   .badge, .banner-mini { transition: none !important; transform: none !important; }
 }
 

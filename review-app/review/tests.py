@@ -1447,3 +1447,37 @@ class CrossSiteHardeningTests(TestCase):
         response = self.client.post(reverse("logout"))
         self.assertIn('"cache"', response["Clear-Site-Data"])
         self.assertIn('"storage"', response["Clear-Site-Data"])
+
+
+class EvaluatorNameTests(TestCase):
+    """A moderação vê o nome de quem ocupa cada vaga; avaliadores não veem o do outro."""
+
+    def setUp(self):
+        self.a = User.objects.create_user("ana_avalia", password="senha-de-teste-123", role=User.Role.EVALUATOR_A,
+                                          first_name="Ana", last_name="Souza")
+        self.b = User.objects.create_user("bruno_avalia", password="senha-de-teste-123", role=User.Role.EVALUATOR_B)
+        self.mod = User.objects.create_user("moderacao", password="senha-de-teste-123", role=User.Role.MODERATOR)
+
+    def test_moderator_pages_show_real_names(self):
+        self.client.force_login(self.mod)
+        for url in (reverse("moderator_home"), reverse("moderator_dashboards"),
+                    reverse("moderator_scenario_detail", args=[SCENARIO]), reverse("moderator_team"),
+                    reverse("moderator_comments")):
+            with self.subTest(url=url):
+                html = self.client.get(url, {"todos": "1"}).content.decode()
+                self.assertIn("Ana Souza", html)
+                self.assertIn("bruno_avalia", html)
+
+    def test_free_slot_keeps_generic_name(self):
+        self.b.is_active = False
+        self.b.save()
+        self.client.force_login(self.mod)
+        html = self.client.get(reverse("moderator_dashboards")).content.decode()
+        self.assertIn("Avaliador B", html)
+        self.assertNotIn("bruno_avalia", html)
+
+    def test_evaluator_never_sees_the_other_name(self):
+        self.client.force_login(self.a)
+        for url in (reverse("scenario_list"), reverse("scenario_detail", args=[SCENARIO]), reverse("inbox")):
+            with self.subTest(url=url):
+                self.assertNotIn("bruno_avalia", self.client.get(url).content.decode())

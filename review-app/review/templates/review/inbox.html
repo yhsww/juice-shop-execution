@@ -16,7 +16,7 @@
         <span class="id">{{ row.conversation.scenario_id }}</span>
         <span class="inbox-body">
           <span class="title">{{ row.scenario.name|default:"" }}{% if user.is_moderator %} <span class="pane-letter small-letter">{{ row.letter }}</span>{% endif %}</span>
-          <span class="meta">{% if row.last.from_moderator %}{% if user.is_moderator %}Você{% else %}Moderação{% endif %}{% else %}{% if user.is_moderator %}Avaliador {{ row.letter }}{% else %}Você{% endif %}{% endif %}: {{ row.last.body|truncatechars:120 }}</span>
+          <span class="meta">{% if row.last.from_moderator %}{% if user.is_moderator %}Você{% else %}Moderação{% endif %}{% else %}{% if user.is_moderator %}{% if row.letter == "A" %}{{ name_a }}{% else %}{{ name_b }}{% endif %}{% else %}Você{% endif %}{% endif %}: {{ row.last.body|truncatechars:120 }}</span>
         </span>
         <span class="inbox-side">
           <span class="muted small">{{ row.last.created_at|date:"d/m H:i" }}</span>

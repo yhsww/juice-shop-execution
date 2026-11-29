@@ -86,6 +86,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "review.chat.unread_messages",
                 "review.context.site",
+                "review.context.evaluator_names",
                 "review.moderation.open_revisions",
             ],
         },
