@@ -1,0 +1,9 @@
+<nav class="trace" aria-label="Rastreabilidade do cenário">
+  <ol>
+    {% for node in trace %}
+      <li class="{% if node.done %}done{% else %}open{% endif %}">
+        <a href="{{ node.href }}"><span class="trace-label">{{ node.label }}</span><span class="trace-value{% if node.mono %} mono{% endif %}">{{ node.value }}</span></a>
+      </li>
+    {% endfor %}
+  </ol>
+</nav>

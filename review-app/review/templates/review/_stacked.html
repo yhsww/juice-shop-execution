@@ -1,0 +1,3 @@
+<div class="stacked" role="img" aria-label="{% for v, name, n, pct in d.segments %}{{ name }}: {{ n }}, {% endfor %}pendentes: {{ d.pending }}">
+  {% for v, name, n, pct in d.segments %}{% if n %}<span class="seg {{ v }}" style="flex-grow:{{ n }}" title="{{ name }}: {{ n }}"></span>{% endif %}{% endfor %}{% if d.pending %}<span class="seg pending" style="flex-grow:{{ d.pending }}" title="Pendentes: {{ d.pending }}"></span>{% endif %}
+</div>

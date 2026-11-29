@@ -1,0 +1,33 @@
+{% extends "review/base.html" %}{% load review_extras static %}
+{% block title %}{{ app_name }}{% endblock %}
+{% block content %}
+<section class="landing">
+  <div class="landing-copy">
+    <p class="auth-eyebrow reveal">{{ study_name }}</p>
+    <h1 class="landing-title reveal">Avaliação independente dos cenários de teste da loja de sucos</h1>
+    <p class="landing-sub reveal">{% catalog_total %} cenários documentados a partir de execuções automatizadas, com capturas de tela e chamadas de API em cada passo.</p>
+    <div class="landing-actions reveal">
+      <a class="btn landing-cta" href="{% url 'login' %}">Entrar <span aria-hidden="true">→</span></a>
+      <span class="muted small">Acesso restrito a participantes convidados.</span>
+    </div>
+    <ul class="landing-facts reveal">
+      <li><strong>{% catalog_total %}</strong><span>cenários</span></li>
+      <li><strong>2</strong><span>avaliações independentes</span></li>
+      <li><strong>1</strong><span>moderação</span></li>
+    </ul>
+  </div>
+  <div class="landing-art" aria-hidden="true">
+    <span class="landing-halo"></span>
+    <img class="landing-fruit" src="{% static 'review/mark.svg' %}" alt="">
+  </div>
+</section>
+
+<section class="landing-how" aria-labelledby="como-funciona">
+  <h2 id="como-funciona" class="reveal">Como funciona</h2>
+  <ol class="how-steps">
+    <li class="reveal"><span class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span><strong>Cenários documentados</strong><span>Cada cenário traz os passos executados, a captura de tela e as chamadas de API.</span></li>
+    <li class="reveal"><span class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20a5 5 0 0 1 10 0M11 20a5 5 0 0 1 10 0"/></svg></span><strong>Duas avaliações independentes</strong><span>Os avaliadores A e B registram o veredito e comentam passo a passo, sem ver um ao outro.</span></li>
+    <li class="reveal"><span class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z"/></svg></span><strong>Moderação compara</strong><span>A moderação vê A e B lado a lado, comenta as evidências e conduz as revisões.</span></li>
+  </ol>
+</section>
+{% endblock %}

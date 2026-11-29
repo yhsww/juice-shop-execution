@@ -18,6 +18,11 @@ load_dotenv(ROOT / ".env")
 from reporting.llm.prompt import HUMANIZER_SCHEMA, HUMANIZER_SYSTEM_PROMPT
 
 
+# Cenários longos (ex.: CHK-28, 15 passos) estouravam 2400 tokens e o JSON
+# vinha truncado. O valor é teto, não custo: paga-se só o que é gerado.
+MAX_OUTPUT_TOKENS = int(os.getenv("REPORTING_LLM_MAX_TOKENS", "8000"))
+
+
 class LLMHumanizerError(RuntimeError):
     """Erro controlado ao gerar documentação com LLM."""
 
@@ -111,8 +116,12 @@ def _humanize_openai_compatible(
     api_key: str,
     base_url: str,
     model: str,
-) -> str:
-    return _request_openai_compatible(
+) -> dict[str, Any]:
+    # A API devolve texto; aqui ele vira o objeto que o humanizer espera.
+    # Nem todo provedor respeita response_format, então aceita JSON cercado
+    # por ``` ou com texto ao redor, e tenta uma segunda vez com instrução
+    # explícita antes de desistir.
+    raw = _request_openai_compatible(
         payload=payload,
         provider=provider,
         api_key=api_key,
@@ -121,6 +130,31 @@ def _humanize_openai_compatible(
         use_schema=True,
         user_content=_build_input(payload),
     )
+    result = _parse_and_validate(raw)
+    if result is not None:
+        return result
+
+    raw = _request_openai_compatible(
+        payload=payload,
+        provider=provider,
+        api_key=api_key,
+        base_url=base_url,
+        model=model,
+        use_schema=False,
+        user_content=(
+            _build_input(payload)
+            + "\n\nRETORNE SOMENTE UM OBJETO JSON VÁLIDO, seguindo exatamente "
+            "este schema, sem Markdown e sem texto fora do JSON:\n"
+            + json.dumps(HUMANIZER_SCHEMA, ensure_ascii=False)
+        ),
+    )
+    result = _parse_and_validate(raw)
+    if result is None:
+        raise LLMHumanizerError(
+            f"{provider} ({model}) não retornou JSON válido no schema esperado. "
+            f"Início da resposta: {raw[:300]!r}"
+        )
+    return result
 
 
 def _request_openai_compatible(
@@ -151,7 +185,7 @@ def _request_openai_compatible(
                 ),
             },
         ],
-        "max_tokens": 2400,
+        "max_tokens": MAX_OUTPUT_TOKENS,
     }
 
     if use_schema:
@@ -252,9 +286,13 @@ def _humanize_claude(
             "Execute: pip install -r requirements.txt"
         ) from exc
 
+    # max_retries: o SDK repete sozinho em erro de conexão, 429 e 5xx,
+    # com espera exponencial (antes ficava no padrão de 2 tentativas).
     client = Anthropic(
         api_key=api_key,
         base_url=base_url,
+        max_retries=6,
+        timeout=180,
     )
 
     user_content = retry_prompt or (
@@ -265,7 +303,7 @@ def _humanize_claude(
 
     response = client.messages.create(
         model=model,
-        max_tokens=2400,
+        max_tokens=MAX_OUTPUT_TOKENS,
         system=HUMANIZER_SYSTEM_PROMPT,
         messages=[
             {

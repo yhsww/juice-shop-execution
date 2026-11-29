@@ -1,0 +1,133 @@
+{% extends "review/base.html" %}{% load review_extras %}
+{% block title %}{{ scenario.id }}{% endblock %}
+{% block progress %}{% include "review/_progress.html" %}{% endblock %}
+{% block content %}
+<nav class="pager" aria-label="Navegação entre cenários" data-prev="{% if previous_id %}{% url 'scenario_detail' previous_id %}{% endif %}" data-next="{% if next_id %}{% url 'scenario_detail' next_id %}{% endif %}">
+  <span>{% if previous_id %}<a href="{% url 'scenario_detail' previous_id %}">← {{ previous_id }}</a>{% endif %}</span>
+  <span class="crumbs"><a href="{% url 'scenario_list' %}">Cenários</a> · {{ position }} de {{ total }}</span>
+  <span>{% if next_id %}<a href="{% url 'scenario_detail' next_id %}">{{ next_id }} →</a>{% endif %}</span>
+</nav>
+
+<header class="scenario-head">
+  <span class="id">{{ scenario.id }}</span>
+  <h1>{{ scenario.name }}</h1>
+  <div class="tags">
+    <span class="flow">{{ scenario.domain_name }}</span>
+    <span class="flow">{{ scenario.flow_type }}</span>
+    {% if scenario.base_scenario %}<span class="muted small">derivado de <span class="mono">{{ scenario.base_scenario }}</span></span>{% endif %}
+    <span class="muted small">· execução: {{ scenario.status }}</span>
+  </div>
+</header>
+
+{% include "review/_trace.html" %}
+
+{% if revision_request %}
+  <div class="request-banner" role="status">
+    <strong>Revisão solicitada pela moderação</strong>
+    <p>{{ revision_request.reason|linebreaksbr }}</p>
+    <span class="muted small">{{ revision_request.created_at|date:"d/m/Y H:i" }}</span>
+  </div>
+{% endif %}
+
+<form method="post" class="layout" data-evaluation>
+  {% csrf_token %}
+  <div>
+    <section class="card" id="cenario">
+      <dl class="facts">
+        <dt>Ator</dt><dd>{{ scenario.actor }}</dd>
+        <dt>Pré-condição</dt><dd>{{ scenario.precondition }}</dd>
+        <dt>Fluxo</dt><dd>{{ scenario.flow }}</dd>
+        <dt>Dados</dt><dd>{{ scenario.data|default:"—" }}</dd>
+        <dt id="resultado">Resultado observado</dt><dd>{{ scenario.observed_result }}</dd>
+        {% if scenario.messages %}<dt>Mensagens</dt><dd>{{ scenario.messages|join:" · " }}</dd>{% endif %}
+      </dl>
+    </section>
+
+    <h2 id="passos">Passos executados <span class="muted small">({{ steps|length }})</span></h2>
+    <section class="card">
+      <ol class="timeline">
+        {% for step, field in steps %}
+          <li id="passo-{{ step.number }}" class="{% if field.value %}has-comment{% endif %}">
+            <span class="step-num" aria-hidden="true">{{ step.number }}</span>
+            <div class="step-action">{{ step.action }}</div>
+            {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
+            {% include "review/_step_evidence.html" %}
+            <details class="step-comment"{% if field.value %} open{% endif %}>
+              <summary>{% if field.value %}Seu comentário sobre o passo {{ step.number }}{% else %}Adicionar comentário ao passo{% endif %}</summary>
+              <label for="{{ field.id_for_label }}" class="visually-hidden">Comentário sobre o passo {{ step.number }}</label>
+              {{ field }}
+            </details>
+          </li>
+        {% empty %}
+          <li class="muted">Sem passos registrados.</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <nav class="bottom-nav card" aria-label="Próximo cenário">
+      <div>{% if previous_id %}<a href="{% url 'scenario_detail' previous_id %}">← {{ previous_id }}</a>{% endif %}</div>
+      <div class="center">
+        {% if next_id %}<button type="submit" name="save_next" value="1" class="btn">Salvar e ir para {{ next_id }} →</button>{% endif %}
+        <div class="muted">{{ position }} de {{ total }} · você avaliou {{ done }}
+          {% if next_pending_id %} · <a href="{% url 'scenario_detail' next_pending_id %}">próximo pendente: {{ next_pending_id }}</a>{% endif %}
+        </div>
+      </div>
+      <div class="end">{% if next_id %}<a href="{% url 'scenario_detail' next_id %}">{{ next_id }} sem salvar →</a>{% endif %}</div>
+    </nav>
+  </div>
+
+  <aside class="card eval-panel" id="avaliacao">
+    <h2>Sua avaliação</h2>
+    <p class="muted small" data-save-state aria-live="polite">{% if evaluation %}Salvo em {{ evaluation.updated_at|date:"d/m/Y H:i" }}{% else %}Ainda não avaliado.{% endif %}</p>
+    {% if form.errors %}<div class="errors" role="alert">
+      {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      {% if form.verdict.errors %}<p>Escolha um veredito antes de salvar.</p>{% endif %}
+      {% for field in form %}{% if field.name != "verdict" %}{% for error in field.errors %}<p><strong>{{ field.label }}:</strong> {{ error }}</p>{% endfor %}{% endif %}{% endfor %}
+    </div>{% endif %}
+    <fieldset class="bare">
+      <legend class="visually-hidden">Veredito</legend>
+      <div class="verdict-options">
+        {% for radio in form.verdict %}
+          <div class="verdict-option {{ radio.data.value }}">
+            {{ radio.tag }}
+            <label for="{{ radio.id_for_label }}"><span class="dot" aria-hidden="true"></span><span class="verdict-text">{{ radio.choice_label }}<small>{{ guide|get:radio.data.value }}</small></span><kbd>{{ forloop.counter }}</kbd></label>
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="field"><label for="{{ form.comment.id_for_label }}">Comentário geral</label>{{ form.comment }}</div>
+    <div class="panel-actions">
+      {% if next_id %}<button type="submit" name="save_next" value="1" class="btn block">Salvar e ir para {{ next_id }} →</button>{% endif %}
+      <button type="submit" class="btn {% if next_id %}secondary{% endif %} block">Salvar avaliação</button>
+    </div>
+    <details class="shortcut-hint">
+      <summary>Atalhos de teclado</summary>
+      <dl>
+        <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Escolher o veredito</dd>
+        <dt><kbd>Ctrl</kbd><kbd>Enter</kbd></dt><dd>Salvar{% if next_id %} e ir para o próximo{% endif %}</dd>
+        <dt><kbd>J</kbd><kbd>K</kbd></dt><dd>Cenário anterior / próximo</dd>
+      </dl>
+    </details>
+  </aside>
+
+  <div class="mobile-bar">
+    <a class="btn secondary" href="#avaliacao">Avaliar</a>
+    {% if next_id %}<button type="submit" name="save_next" value="1" class="btn">Salvar e próximo →</button>
+    {% else %}<button type="submit" class="btn">Salvar</button>{% endif %}
+  </div>
+</form>
+
+{# Fora do formulário de avaliação: formulários não podem ser aninhados. #}
+<div class="layout layout-below">
+  <div>
+    <h2 id="conversa">Moderação</h2>
+    <section class="card">
+      {% url 'evaluator_send' scenario.id as send_url %}
+      {% include "review/_chat.html" with chat=chat action=send_url me_is_moderator=False other_label="Moderação" chat_id="me" hint="Nenhuma mensagem." %}
+    </section>
+
+  </div>
+</div>
+
+<dialog class="lightbox" aria-label="Captura ampliada"><img alt=""><button type="button" class="btn secondary small">Fechar</button></dialog>
+{% endblock %}
