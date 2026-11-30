@@ -64,6 +64,9 @@ class D7IdentityAndMotionTests(SimpleTestCase):
         self.assertIn('class="btn ghost theme-toggle auth-theme-toggle" data-theme-toggle', layout)
         self.assertIn("body:has(.auth-split) .topbar { display: none; }", self.css)
         self.assertIn(".auth-split {\n  grid-template-columns:", self.css)
+        # Formulário alto (convite) não pode esticar o painel da laranja.
+        self.assertIn(".auth-brand { position: sticky; top: 0; align-self: start; height: 100vh; height: 100svh;", self.css)
+        self.assertIn('class="auth-wide"', (templates / "accept_invite.html").read_text(encoding="utf-8"))
         self.assertIn("@media (max-width: 980px)", self.css)
         self.assertIn("@media (max-width: 520px)", self.css)
 
