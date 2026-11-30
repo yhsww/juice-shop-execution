@@ -87,6 +87,25 @@ class D7IdentityAndMotionTests(SimpleTestCase):
         self.assertIn("mobilePageTitle.textContent", script)
         self.assertNotIn("mobilePageTitle.innerHTML", script)
 
+    def test_moderator_phone_layout_has_sheets_and_stacked_steps(self):
+        templates = Path(__file__).parent / "templates" / "review"
+        page = (templates / "moderator_scenario_detail.html").read_text(encoding="utf-8")
+        layout = (templates / "base.html").read_text(encoding="utf-8")
+        history = (templates / "moderator_history.html").read_text(encoding="utf-8")
+        script = (self.static / "app.js").read_text(encoding="utf-8")
+        theme = (self.static / "theme.js").read_text(encoding="utf-8")
+
+        for marker in ('class="mr-viewbar"', 'data-sheet-open="nav"', 'data-sheet-open="tools"', "data-sheet-close"):
+            self.assertIn(marker, page)
+        self.assertIn('root.classList.add("js")', theme)  # sem script, os painéis continuam visíveis
+        self.assertIn('html.js .mod-review[data-sheet="tools"] .mr-tools', self.css)
+        self.assertIn("openSheetForHash", script)
+        self.assertIn("part.inert = !!name", script)
+        self.assertIn("stack-mobile", history)
+        account = layout.split('class="account-menu-panel"', 1)[1].split("</details>", 1)[0]
+        for name in ("moderator_team", "moderator_history", "inbox"):  # fora do rodapé, dentro de Conta
+            self.assertIn(f"{{% url '{name}' %}}", account)
+
     def test_light_theme_uses_the_d7_darker_gray_tokens(self):
         light = self.css.split(':root[data-theme="dark"]', 1)[0]
         self.assertIn("--muted: #3f535b", light)

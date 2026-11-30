@@ -4,6 +4,7 @@
   "use strict";
   var KEY = "review-theme";
   var root = document.documentElement;
+  root.classList.add("js");  // painéis móveis só se escondem quando há script para abri-los
   var saved = null;
   try { saved = localStorage.getItem(KEY); } catch (e) { /* armazenamento indisponível */ }
   var system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";

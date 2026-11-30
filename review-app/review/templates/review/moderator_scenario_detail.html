@@ -5,7 +5,8 @@
 
   {# ---------- Coluna esquerda: quem observar, domínio e cenário ---------- #}
   <aside class="mr-nav" id="mr-nav" aria-label="Escolher o que observar">
-    <section class="mr-block">
+    <div class="mr-sheet-head"><strong>Cenários</strong><button type="button" class="btn ghost small" data-sheet-close>Fechar</button></div>
+    <section class="mr-block mr-observe">
       <h2 class="mr-label">Observar</h2>
       <div class="mr-seg" role="group" aria-label="Avaliador observado">
         <a href="?ver=ambos" {% if view == "ambos" %}aria-current="true"{% endif %}>Ambos</a>
@@ -78,6 +79,12 @@
       </dl>
     </details>
 
+    {# Celular: troca de avaliador sempre à vista, presa abaixo da barra superior. #}
+    <nav class="mr-viewbar" aria-label="Avaliador observado">
+      <a href="?ver=ambos" {% if view == "ambos" %}aria-current="true"{% endif %}>Ambos</a>
+      {% for pane in panes %}<a href="?ver={{ pane.letter }}" {% if view == pane.letter %}aria-current="true"{% endif %}><i class="mr-dot {% if pane.evaluation %}{{ pane.evaluation.verdict }}{% else %}pending{% endif %}" aria-hidden="true">{{ pane.label }}</i><span>{{ pane.name }}</span></a>{% endfor %}
+    </nav>
+
     {# Uma rolagem só: cada passo é uma linha, com A e B alinhados lado a lado. #}
     <div class="mr-panes" data-count="{{ shown_panes|length }}">
       <div class="mr-row mr-row-head">
@@ -96,14 +103,14 @@
       <div class="mr-row">
         {% for pane in shown_panes %}
           <section class="mr-cell mr-general">
-            <h3 class="step-label">Comentário geral</h3>
+            <h3 class="step-label"><span class="mr-who" aria-hidden="true">{{ pane.label }}</span>Comentário geral<span class="mr-who-name"> · {{ pane.name }}</span></h3>
             {% if pane.evaluation and pane.evaluation.comment %}<p>{{ pane.evaluation.comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário geral.</p>{% endif %}
           </section>
         {% endfor %}
       </div>
 
       {% for step, cells in rows %}
-      <div class="mr-row mr-step-row">
+      <div class="mr-row mr-step-row" data-step="{{ step.number }}">
         {% for pane, comment, step_notes in cells %}
           <div class="mr-cell" id="{{ pane.letter }}-passo-{{ step.number }}">
             <ol class="timeline"><li class="{% if comment %}has-comment{% endif %}">
@@ -111,13 +118,13 @@
               <div class="step-action">{{ step.action }}</div>
               {% if step.data %}<div class="step-data">Dados: {{ step.data }}</div>{% endif %}
               <div class="mr-answer{% if not comment %} empty{% endif %}">
-                <span class="step-label">Comentário de {{ pane.name }}</span>
+                <span class="step-label"><span class="mr-who" aria-hidden="true">{{ pane.label }}</span>Comentário de {{ pane.name }}</span>
                 {% if comment %}<p>{{ comment|linebreaksbr }}</p>{% else %}<p class="muted">Sem comentário neste passo.</p>{% endif %}
               </div>
-              {% include "review/_step_evidence.html" %}
+              <div class="mr-evidence">{% include "review/_step_evidence.html" %}</div>
               {% for note in step_notes %}<div class="mr-note"><span class="step-label">Moderação · {{ note.created_at|date:"d/m H:i" }}</span><p>{{ note.body|linebreaksbr }}</p></div>{% endfor %}
               <details class="step-comment mr-note-form">
-                <summary>Comentar este passo</summary>
+                <summary>Comentar este passo<span class="mr-who-name"> · {{ pane.name }}</span></summary>
                 <form method="post" action="{% url 'moderator_note' scenario.id %}" class="chat-form">{% csrf_token %}
                   <input type="hidden" name="step" value="{{ step.number }}"><input type="hidden" name="target" value="{{ pane.letter }}">
                   <input type="hidden" name="next" value="{{ request.path }}#{{ pane.letter }}-passo-{{ step.number }}">
@@ -138,6 +145,7 @@
 
   {# ---------- Coluna direita: ferramentas da moderação ---------- #}
   <aside class="mr-tools" id="mr-tools" aria-label="Ferramentas da moderação">
+    <div class="mr-sheet-head"><strong>Ferramentas</strong><button type="button" class="btn ghost small" data-sheet-close>Fechar</button></div>
     <section class="mr-tool mr-decision" id="veredito-final">
       <h2 class="mr-label">Veredito final</h2>
       {% if decision %}
@@ -224,6 +232,15 @@
     </section>
     {% endfor %}
   </aside>
+
+  {# ---------- Celular: barra de ações e painéis que sobem da base ---------- #}
+  <button type="button" class="mr-backdrop" data-sheet-close tabindex="-1" aria-label="Fechar painel"></button>
+  <div class="mr-bar" role="group" aria-label="Ações do cenário">
+    {% if previous_id %}<a class="btn secondary" href="{% url 'moderator_scenario_detail' previous_id %}" aria-label="Cenário anterior: {{ previous_id }}">‹</a>{% else %}<span class="btn secondary" aria-disabled="true">‹</span>{% endif %}
+    <button type="button" class="btn secondary" data-sheet-open="nav" aria-controls="mr-nav" aria-expanded="false">Cenários</button>
+    <button type="button" class="btn" data-sheet-open="tools" aria-controls="mr-tools" aria-expanded="false">{% if decision %}Ferramentas{% else %}Decidir{% endif %}</button>
+    {% if next_id %}<a class="btn secondary" href="{% url 'moderator_scenario_detail' next_id %}" aria-label="Próximo cenário: {{ next_id }}">›</a>{% else %}<span class="btn secondary" aria-disabled="true">›</span>{% endif %}
+  </div>
 </div>
 
 <dialog class="lightbox" aria-label="Captura ampliada"><img alt=""><button type="button" class="btn secondary small">Fechar</button></dialog>

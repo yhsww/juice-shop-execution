@@ -478,12 +478,58 @@
     try { sessionStorage.setItem("review-focus", on ? "on" : "off"); } catch (_) { /* opcional */ }
     sync();
   }
+  // Celular e tablet: lista e ferramentas viram painéis que sobem da base da tela.
+  var compact = window.matchMedia("(max-width: 980px)");
+  var opener = null;
+  function sheet() { return shell.getAttribute("data-sheet"); }
+  function setSheet(name) {
+    if (name && compact.matches) { shell.setAttribute("data-sheet", name); } else { name = null; shell.removeAttribute("data-sheet"); }
+    document.documentElement.classList.toggle("has-sheet", !!name);
+    document.querySelectorAll(".topbar, .mr-main, .mr-bar").forEach(function (part) { part.inert = !!name; });
+    shell.querySelectorAll("[data-sheet-open]").forEach(function (button) {
+      button.setAttribute("aria-expanded", button.getAttribute("data-sheet-open") === name ? "true" : "false");
+    });
+    var panel = name ? document.getElementById("mr-" + name) : null;
+    if (panel) {
+      panel.scrollTop = 0;
+      var current = name === "nav" ? panel.querySelector(".mr-list a[aria-current]") : null;
+      if (current) panel.scrollTop = current.offsetTop - panel.clientHeight / 2;
+      var close = panel.querySelector("[data-sheet-close]");
+      if (close) close.focus({ preventScroll: true });
+    } else if (opener) {
+      var back = shell.querySelector('[data-sheet-open="' + opener + '"]');
+      opener = null;
+      if (back && compact.matches) back.focus({ preventScroll: true });
+    }
+  }
+  // Depois de enviar algo das ferramentas, a página volta com o painel aberto no lugar certo.
+  function openSheetForHash() {
+    var target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    if (!target || !compact.matches || !target.closest(".mr-tools")) return;
+    setSheet("tools");
+    target.scrollIntoView({ block: "start" });
+  }
+  compact.addEventListener("change", function () {
+    opener = null;
+    setSheet(null);
+    if (compact.matches) setFocus(false);
+  });
+  function currentStep() {
+    var rows = shell.querySelectorAll(".mr-step-row");
+    for (var i = 0; i < rows.length; i += 1) {
+      var box = rows[i].getBoundingClientRect();
+      if (box.bottom > 140) return box.top < 160 ? rows[i].getAttribute("data-step") : null;
+    }
+    return null;
+  }
+
   setPanel("nav", stored("nav") === "closed");
   setPanel("tools", stored("tools") === "closed");
   // Depois de enviar um formulário (a página recarrega), a comparação continua ocupando a janela.
   var keepFocus = false;
   try { keepFocus = sessionStorage.getItem("review-focus") === "on"; } catch (_) { /* opcional */ }
-  setFocus(keepFocus);
+  setFocus(keepFocus && !compact.matches);
+  openSheetForHash();
 
   document.addEventListener("click", function (event) {
     var toggle = event.target.closest("[data-panel-toggle]");
@@ -495,6 +541,9 @@
       sync();
       return;
     }
+    var open = event.target.closest("[data-sheet-open]");
+    if (open) { opener = open.getAttribute("data-sheet-open"); setSheet(opener); return; }
+    if (event.target.closest("[data-sheet-close]")) { setSheet(null); return; }
     if (event.target.closest("[data-fullscreen]")) {
       var on = !focusOn();
       setFocus(on);
@@ -521,15 +570,19 @@
     if (!document.fullscreenElement && focusOn()) setFocus(false);
   });
   document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && sheet()) { setSheet(null); return; }
     if (event.key === "Escape" && focusOn() && !document.fullscreenElement) setFocus(false);
   });
 
   var DETAIL = /^\/moderacao\/cenarios\/[^/]+\/$/;
   var loading = false;
+  var shownPath = location.pathname;
   function load(url, push) {
     if (loading) return;
     loading = true;
     shell.setAttribute("aria-busy", "true");
+    var sameScenario = new URL(url).pathname === shownPath;
+    var keepStep = compact.matches && sameScenario ? currentStep() : null;
     var request = new XMLHttpRequest();  // responseType "document": o navegador analisa o HTML sem executar scripts
     request.open("GET", url);
     request.responseType = "document";
@@ -541,10 +594,19 @@
       if (!fresh) { location.href = url; return; }
       shell.replaceChildren.apply(shell, Array.prototype.map.call(fresh.childNodes, function (node) { return document.importNode(node, true); }));
       document.title = doc.title;
+      shownPath = new URL(url).pathname;
+      var heading = shell.querySelector("h1");
+      var mobileTitle = document.querySelector("[data-mobile-page-title]");
+      if (heading && mobileTitle) mobileTitle.textContent = heading.textContent.trim();
       if (push) history.pushState({ moderation: true }, "", url);
       var target = new URL(url).hash;
       var anchor = target ? document.getElementById(target.slice(1)) : null;
       if (anchor) { anchor.scrollIntoView({ block: "start" }); } else { var panes = shell.querySelector(".mr-panes"); if (panes) panes.scrollTop = 0; }
+      if (compact.matches) {
+        if (sameScenario) { setSheet(sheet()); } else { opener = null; setSheet(null); if (!anchor) window.scrollTo(0, 0); }
+        var row = keepStep ? shell.querySelector('.mr-step-row[data-step="' + keepStep + '"]') : null;
+        if (row) row.scrollIntoView({ block: "start" });  // mesmo passo ao trocar de avaliador
+      }
       sync();
     };
     request.onerror = function () { loading = false; location.href = url; };

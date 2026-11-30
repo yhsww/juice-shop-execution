@@ -34,15 +34,15 @@
 
 <p class="muted small count-line">{{ page.paginator.count }} registro{{ page.paginator.count|pluralize }}{% if filtered %} com esses filtros{% endif %}.</p>
 <div class="table-scroll">
-<table class="data">
+<table class="data stack-mobile">
   <thead><tr><th class="w-170">Quando</th><th class="w-200">Quem</th><th class="w-240">Ação</th><th>Detalhe</th></tr></thead>
   <tbody>
   {% for event in page %}
     <tr>
-      <td class="mono ts">{{ event.created_at|date:"d/m/Y H:i:s" }}</td>
-      <td>{{ event.actor.get_full_name|default:event.actor.username }} <span class="muted small">· {{ event.actor.get_role_display }}</span></td>
-      <td>{{ event.get_action_display }}</td>
-      <td>{% if event.scenario_id %}<span class="mono">{{ event.scenario_id }}</span>{% endif %}{% if event.detail.verdict_after %} · {% if event.detail.verdict_before %}{{ event.detail.verdict_before|verdict_label }}{% else %}primeira avaliação{% endif %} → <strong>{{ event.detail.verdict_after|verdict_label }}</strong> <span class="muted">(rev. {{ event.detail.revision }})</span>{% endif %}{% if event.detail.step_comments %} <span class="muted">· {{ event.detail.step_comments }} comentário{{ event.detail.step_comments|pluralize }} por passo</span>{% endif %}</td>
+      <td class="mono ts" data-label="Quando">{{ event.created_at|date:"d/m/Y H:i:s" }}</td>
+      <td data-label="Quem">{{ event.actor.get_full_name|default:event.actor.username }} <span class="muted small">· {{ event.actor.get_role_display }}</span></td>
+      <td data-label="Ação">{{ event.get_action_display }}</td>
+      <td data-label="Detalhe">{% if event.scenario_id %}<span class="mono">{{ event.scenario_id }}</span>{% endif %}{% if event.detail.verdict_after %} · {% if event.detail.verdict_before %}{{ event.detail.verdict_before|verdict_label }}{% else %}primeira avaliação{% endif %} → <strong>{{ event.detail.verdict_after|verdict_label }}</strong> <span class="muted">(rev. {{ event.detail.revision }})</span>{% endif %}{% if event.detail.step_comments %} <span class="muted">· {{ event.detail.step_comments }} comentário{{ event.detail.step_comments|pluralize }} por passo</span>{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="4" class="muted">Nenhum registro.</td></tr>
