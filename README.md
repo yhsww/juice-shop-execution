@@ -83,7 +83,7 @@ python -m pytest -q
 cd review-app; python manage.py test review
 ```
 
-Os dois rodam no GitHub Actions a cada push.
+Os dois estão configurados no GitHub Actions para cada push na `main` e cada pull request. A execução dos 140 cenários no navegador só roda quando pedida na aba Actions.
 
 ## Aviso
 

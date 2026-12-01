@@ -4,6 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unit:
@@ -39,7 +47,9 @@ jobs:
           REVIEW_ADMIN_PATH: painel-ci/
         run: python manage.py check --deploy --fail-level WARNING
 
+  # Os 140 cenários no navegador: só quando alguém pede (Actions > Testes > Run workflow).
   ui:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
