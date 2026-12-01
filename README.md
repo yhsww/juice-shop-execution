@@ -1,16 +1,53 @@
 # Juice Shop Execution
 
-Testes funcionais do [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) executados na interface real, com evidência de cada passo e uma revisão humana dos resultados.
+Automação de testes funcionais e revisão cega de resultados, aplicadas ao [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), uma aplicação web vulnerável de propósito usada em segurança e QA.
 
-O projeto tem duas partes. A primeira é a automação: ela roda 140 cenários no navegador com Playwright, guarda uma captura de tela e as chamadas de API de cada passo e monta os relatórios. Uma LLM entra só para transformar a evidência em texto legível; quem decide se o cenário passou é a execução.
+O projeto tem duas partes que se complementam:
 
-A segunda parte é o `review-app`, um site onde duas pessoas avaliam cada cenário sem ver a avaliação uma da outra, e uma moderação compara as duas lado a lado.
+1. **Automação de testes (Python + Playwright):** executa 140 cenários de ponta a ponta na interface real, com captura de tela e registro das chamadas de API de cada passo, e gera relatórios rastreáveis.
+2. **Site de revisão (Django):** duas pessoas avaliam cada cenário sem ver a resposta uma da outra, e uma moderação compara as duas avaliações lado a lado.
 
 ![Comparação das avaliações A e B na tela da moderação](review-app/docs/imagens/comparacao.jpg)
 
-## Rodando a automação
+## Destaques técnicos
 
-Precisa de Python 3.12+ e Docker (o Juice Shop sobe num container com versão fixada).
+- **Evidência antes de conclusão.** Cada cenário guarda captura, HAR e JSON do passo. O relatório aponta para o texto que o gerou, e o texto aponta para a evidência original. Quem decide se um cenário passou é a execução, não a LLM.
+- **LLM só para redigir.** Um modelo de linguagem transforma a evidência em texto legível. Ele não decide aprovação, o que evita resultados gerados sem base.
+- **Revisão cega com métrica de concordância.** As avaliações A e B não se veem. A moderação acompanha a concordância entre elas com o kappa de Cohen.
+- **Trilha de auditoria à prova de alteração.** Cada mudança numa avaliação vira uma revisão numerada, e um registro de auditoria é protegido por triggers no próprio SQLite.
+- **Segurança desde o início.** Cabeçalhos de segurança, limite de tentativas de login, proteção contra requisições de outros sites e checagem de deploy (`check --deploy`) no CI.
+- **Testes automatizados no CI.** O GitHub Actions roda a suíte de testes da automação e do site a cada push na `main` e em cada pull request. Os 140 cenários no navegador rodam sob demanda.
+
+## Resultado
+
+Na última execução completa (Juice Shop v20.3.0), todos os **140/140 cenários foram aprovados**.
+
+## Stack
+
+| Área | Tecnologias |
+|---|---|
+| Automação | Python 3.12+, Playwright, pytest |
+| Relatórios | python-docx, CSV, geração de texto com LLM |
+| Site de revisão | Python 3.13, Django 6.1, SQLite |
+| Infraestrutura | Docker Compose (Juice Shop com versão fixada), GitHub Actions |
+
+## Cenários
+
+São 78 cenários-base e 62 complementares. Os complementares cobrem fluxos alternativos, como formulário incompleto, ação sem login e dados inválidos, e comportamentos fora do caminho feliz.
+
+| Domínio | Base | Complementares | Total |
+|---|---:|---:|---:|
+| Administração (ADM) | 3 | 5 | 8 |
+| Carrinho (CAR) | 7 | 8 | 15 |
+| Catálogo (CAT) | 17 | 12 | 29 |
+| Checkout e pedidos (CHK) | 28 | 16 | 44 |
+| Identidade e usuários (IDT) | 17 | 11 | 28 |
+| Perfil (PER) | 6 | 10 | 16 |
+| **Total** | **78** | **62** | **140** |
+
+## Como rodar a automação
+
+Precisa de Python 3.12+ e Docker.
 
 ```powershell
 python -m venv .venv
@@ -20,9 +57,9 @@ python -m playwright install chromium
 python run.py --start-app --all
 ```
 
-No fim aparece o resumo, que na última execução completa (Juice Shop v20.3.0) foi `140/140 cenários aprovados`. Também dá para rodar um cenário (`--scenario CEN-CAR-03`) ou um domínio (`--domain CHK`).
+Também dá para rodar um cenário (`--scenario CEN-CAR-03`) ou um domínio (`--domain CHK`).
 
-Com as evidências prontas, os textos e os relatórios saem de:
+Para gerar os textos e relatórios a partir das evidências:
 
 ```powershell
 python -m reporting.humanizer --all                  # precisa de chave da LLM no .env
@@ -32,7 +69,7 @@ python -m reporting.csv_export
 
 Detalhes de configuração, formato das evidências e opções de cada comando estão em [docs/guia-automacao.md](docs/guia-automacao.md).
 
-## Rodando o site de revisão
+## Como rodar o site de revisão
 
 ```powershell
 cd review-app
@@ -44,19 +81,12 @@ python manage.py runserver
 
 O `seed_demo` cria contas de demonstração e mostra a senha no terminal. Mais sobre o site em [review-app/README.md](review-app/README.md).
 
-## Cenários
+## Testes
 
-São 78 cenários-base e 62 complementares, estes últimos cobrindo fluxos alternativos (formulário incompleto, ação sem login, dados inválidos) e comportamentos estranhos para uma loja de sucos.
-
-| Domínio | Base | Complementares | Total |
-|---|---:|---:|---:|
-| Administração (ADM) | 3 | 5 | 8 |
-| Carrinho (CAR) | 7 | 8 | 15 |
-| Catálogo (CAT) | 17 | 12 | 29 |
-| Checkout e pedidos (CHK) | 28 | 16 | 44 |
-| Identidade e usuários (IDT) | 17 | 11 | 28 |
-| Perfil (PER) | 6 | 10 | 16 |
-| Total | 78 | 62 | 140 |
+```powershell
+python -m pytest -q
+cd review-app; python manage.py test review
+```
 
 ## Organização
 
@@ -72,17 +102,6 @@ tools/         gerador dos cenários complementares
 run.py         ponto de entrada da execução
 ```
 
-Cada relatório aponta para o texto que o gerou, e cada texto para a evidência original (JSON, captura e HAR do mesmo passo).
-
-## Testes
-
-```powershell
-python -m pytest -q
-cd review-app; python manage.py test review
-```
-
-Os dois estão configurados no GitHub Actions para cada push na `main` e cada pull request. A execução dos 140 cenários no navegador só roda quando pedida na aba Actions.
-
 ## Aviso
 
-O Juice Shop é vulnerável de propósito. Rode apenas em ambiente local e não o exponha na internet.
+O Juice Shop é vulnerável de propósito. Rode-o apenas em ambiente local e não o exponha na internet.
