@@ -38,7 +38,15 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test review
+      - name: Run tests
+        shell: bash  # liga o pipefail: o "tee" não esconde a falha
+        run: python manage.py test review 2>&1 | tee "$RUNNER_TEMP/testes.log"
+      - name: Explain failures
+        if: failure()
+        shell: bash
+        run: |
+          detalhe=$(grep -E -A 40 '^(FAIL|ERROR):|Error:' "$RUNNER_TEMP/testes.log" | tail -n 60 | cut -c 1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' || true)
+          echo "::error title=Testes do site::${detalhe:-Sem detalhe no log}"
       - name: Production settings check
         env:
           REVIEW_DEBUG: "false"
