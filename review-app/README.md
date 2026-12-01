@@ -2,7 +2,7 @@
 
 Site em Django para revisar os 140 cenários de teste do Juice Shop. Duas pessoas avaliam cada cenário sem ver a resposta uma da outra, e uma moderação compara as avaliações passo a passo.
 
-![Tela de entrada](docs/imagens/entrar.jpg)
+![Tela de entrada](docs/imagens/entrar-novo.png)
 
 ## Como funciona
 
