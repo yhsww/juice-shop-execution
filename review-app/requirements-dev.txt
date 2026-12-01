@@ -1,0 +1,3 @@
+# Desenvolvimento e testes. O site publicado usa só o requirements.txt.
+-r requirements.txt
+cryptography==50.0.2  # certificado do "manage.py runhttps"

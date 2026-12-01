@@ -38,7 +38,7 @@ Detalhes de configuração, formato das evidências e opções de cada comando e
 
 ```powershell
 cd review-app
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver

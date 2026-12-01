@@ -19,13 +19,15 @@ Toda alteração numa avaliação gera uma revisão numerada, e logins, abertura
 ## Rodando localmente
 
 ```powershell
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver
 ```
 
 O `seed_demo` cria as contas `avaliador_a`, `avaliador_b` e `moderador` e mostra a senha no terminal. Ele só funciona em modo de desenvolvimento.
+
+O `requirements-dev.txt` inclui o necessário para os testes e para o HTTPS local; no servidor, basta o `requirements.txt`.
 
 Para testar com HTTPS, `python manage.py runhttps` sobe o site em `https://localhost:8443` com um certificado que só vale para localhost.
 
