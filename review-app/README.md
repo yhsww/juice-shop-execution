@@ -2,7 +2,7 @@
 
 Site em Django para revisar os 140 cenários de teste do Juice Shop. Duas pessoas avaliam cada cenário sem ver a resposta uma da outra, e uma moderação compara as avaliações passo a passo.
 
-![Tela de entrada](docs/imagens/entrar-novo.png)
+![Tela de entrada](https://raw.githubusercontent.com/yhsww/juice-shop-execution/main/review-app/docs/imagens/entrar-novo.png)
 
 ## Como funciona
 
@@ -12,7 +12,7 @@ A moderação vê as duas avaliações lado a lado, deixa notas nas capturas e n
 
 Os dashboards mostram o andamento de cada avaliador e a concordância entre eles ao longo do tempo, incluindo o kappa de Cohen.
 
-![Dashboards da moderação](docs/imagens/dashboards.jpg)
+![Dashboards da moderação](https://raw.githubusercontent.com/yhsww/juice-shop-execution/main/review-app/docs/imagens/dashboards.jpg)
 
 Toda alteração numa avaliação gera uma revisão numerada, e logins, aberturas de cenário e salvamentos ficam num registro de auditoria que o próprio banco (por triggers no SQLite) impede de alterar ou apagar.
 
@@ -35,7 +35,7 @@ Para testar com HTTPS, `python manage.py runhttps` sobe o site em `https://local
 
 O site foi pensado para ficar na internet. Em produção ele força HTTPS com HSTS, usa CSP com Trusted Types, recusa requisições vindas de outros sites (Fetch Metadata), usa cookies `__Host-`, esconde o painel de administração, bloqueia o login depois de várias tentativas erradas e limita a frequência de gravações.
 
-As configurações vêm de variáveis de ambiente `REVIEW_*`, lidas em [config/settings.py](config/settings.py). Sem elas, o modo de produção se recusa a subir sem uma `REVIEW_SECRET_KEY`.
+As configurações vêm de variáveis de ambiente `REVIEW_*`, lidas em [config/settings.py](https://github.com/yhsww/juice-shop-execution/blob/main/review-app/config/settings.py). Sem elas, o modo de produção se recusa a subir sem uma `REVIEW_SECRET_KEY`.
 
 ## Testes
 
