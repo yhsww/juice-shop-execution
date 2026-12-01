@@ -1,7 +1,5 @@
 # Juice Shop Execution
 
-[![Testes](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml/badge.svg)](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml)
-
 Testes funcionais do [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) executados na interface real, com evidência de cada passo e uma revisão humana dos resultados.
 
 O projeto tem duas partes. A primeira é a automação: ela roda 140 cenários no navegador com Playwright, guarda uma captura de tela e as chamadas de API de cada passo e monta os relatórios. Uma LLM entra só para transformar a evidência em texto legível; quem decide se o cenário passou é a execução.
