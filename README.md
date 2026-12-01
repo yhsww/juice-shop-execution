@@ -7,7 +7,7 @@ O projeto tem duas partes que se complementam:
 1. **Automação de testes (Python + Playwright):** executa 140 cenários de ponta a ponta na interface real, com captura de tela e registro das chamadas de API de cada passo, e gera relatórios rastreáveis.
 2. **Site de revisão (Django):** duas pessoas avaliam cada cenário sem ver a resposta uma da outra, e uma moderação compara as duas avaliações lado a lado.
 
-![Comparação das avaliações A e B na tela da moderação](review-app/docs/imagens/comparacao.jpg)
+![Comparação das avaliações A e B na tela da moderação](https://raw.githubusercontent.com/yhsww/juice-shop-execution/main/review-app/docs/imagens/dashboards.jpg)
 
 ## Destaques técnicos
 
