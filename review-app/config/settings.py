@@ -106,6 +106,9 @@ DATABASES = {
     }
 }
 
+# Cópias do banco (manage.py backup_db): fora do projeto e dos arquivos públicos.
+REVIEW_BACKUP_DIR = Path(os.getenv("REVIEW_BACKUP_DIR", Path.home() / "backups-revisao"))
+
 AUTH_USER_MODEL = "review.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
