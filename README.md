@@ -21,7 +21,7 @@ Cada cenário é executado na interface real. A execução decide se passou ou f
 
 ## Resultado
 
-Execução de referência em 28/11/2026, no Juice Shop v20.3.0: **140 de 140 cenários aprovados**, Em 05/12/2026, 19 cenários receberam verificações mais rígidas e foram executados de novo, também aprovados. O conjunto atual tem 759 passos e 5.008 requisições de API registradas.
+Execuções de 28/11 e 05/12/2026, no Juice Shop v20.3.0: **140 de 140 cenários aprovados**, com 759 passos e 5.008 requisições de API registradas.
 
 A aprovação mostra que o comportamento descrito no catálogo é reproduzível. Ela não substitui a validação humana de que o comportamento corresponde a um requisito correto.
 
@@ -66,7 +66,7 @@ Versões da execução de referência:
 | Playwright / Chromium | 1.65.0 / 158.0.8127.18 |
 | Janela do navegador | 1440 × 900 |
 
-Os textos entregues foram gerados com o identificador `claude-sonnet-5`: 121 com a versão 4 do prompt e os 19 reexecutados em 05/12/2026 com a versão 5. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
+Os textos entregues foram gerados com o identificador `claude-sonnet-5`: 121 com a versão 4 do prompt e 19 com a versão 5; cada arquivo registra a sua. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
 
 ## Como executar
 
