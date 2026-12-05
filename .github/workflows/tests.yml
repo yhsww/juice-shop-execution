@@ -24,37 +24,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pytest -q
 
-  review-app:
-    name: review-app (Django)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: review-app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -r requirements-dev.txt
-      - run: python manage.py makemigrations --check --dry-run
-      - name: Run tests
-        shell: bash  # liga o pipefail: o "tee" não esconde a falha
-        run: python manage.py test review 2>&1 | tee "$RUNNER_TEMP/testes.log"
-      - name: Explain failures
-        if: failure()
-        shell: bash
-        run: |
-          detalhe=$(grep -E -A 40 '^(FAIL|ERROR):|Error:' "$RUNNER_TEMP/testes.log" | tail -n 60 | cut -c 1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' || true)
-          echo "::error title=Testes do site::${detalhe:-Sem detalhe no log}"
-      - name: Production settings check
-        env:
-          REVIEW_DEBUG: "false"
-          REVIEW_SECRET_KEY: ci-only-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz
-          REVIEW_ALLOWED_HOSTS: example.pythonanywhere.com
-          REVIEW_ADMIN_PATH: painel-ci/
-        run: python manage.py check --deploy --fail-level WARNING
-
   # Os 140 cenários no navegador: só quando alguém pede (Actions > Testes > Run workflow).
   ui:
     if: github.event_name == 'workflow_dispatch'

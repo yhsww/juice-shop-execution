@@ -1,5 +1,0 @@
-<div class="dist-row">
-  <div class="dist-label">{{ name }}</div>
-  {% include "review/_stacked.html" with d=d %}
-  <div class="dist-legend">{% for v, label, n, pct in d.segments %}<span class="badge {{ v }}">{{ n }} {{ label|lower }}</span>{% endfor %}<span class="badge pending">{{ d.pending }} pendente{{ d.pending|pluralize }}</span></div>
-</div>

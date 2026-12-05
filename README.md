@@ -1,39 +1,48 @@
 # Juice Shop Execution
 
-Automação de testes funcionais e revisão cega de resultados, aplicadas ao [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), uma aplicação web vulnerável de propósito usada em segurança e QA.
+[![Testes](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml/badge.svg)](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml)
 
-O projeto tem duas partes que se complementam:
+Automação de cenários funcionais do [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) para recuperação de requisitos por engenharia reversa. O Juice Shop é tratado como uma loja virtual de sucos; os desafios de segurança ficam fora do escopo.
 
-1. **Automação de testes (Python + Playwright):** executa 140 cenários de ponta a ponta na interface real, com captura de tela e registro das chamadas de API de cada passo, e gera relatórios rastreáveis.
-2. **Site de revisão (Django):** duas pessoas avaliam cada cenário sem ver a resposta uma da outra, e uma moderação compara as duas avaliações lado a lado.
+Cada cenário é executado na interface real. A execução decide se passou ou falhou e registra, passo a passo, a captura de tela, a evidência estruturada e o tráfego de API. Um modelo de linguagem redige a documentação a partir dessa evidência, sem alterar o resultado.
 
-![Comparação das avaliações A e B na tela da moderação](https://raw.githubusercontent.com/yhsww/juice-shop-execution/main/review-app/docs/imagens/entrar-novo.png)
+## Sumário
 
-## Destaques técnicos
-
-- **Evidência antes de conclusão.** Cada cenário guarda captura, HAR e JSON do passo. O relatório aponta para o texto que o gerou, e o texto aponta para a evidência original. Quem decide se um cenário passou é a execução, não a LLM.
-- **LLM só para redigir.** Um modelo de linguagem transforma a evidência em texto legível. Ele não decide aprovação, o que evita resultados gerados sem base.
-- **Revisão cega com métrica de concordância.** As avaliações A e B não se veem. A moderação acompanha a concordância entre elas com o kappa de Cohen.
-- **Trilha de auditoria à prova de alteração.** Cada mudança numa avaliação vira uma revisão numerada, e um registro de auditoria é protegido por triggers no próprio SQLite.
-- **Segurança desde o início.** Cabeçalhos de segurança, limite de tentativas de login, proteção contra requisições de outros sites e checagem de deploy (`check --deploy`) no CI.
-- **Testes automatizados no CI.** O GitHub Actions roda a suíte de testes da automação e do site a cada push na `main` e em cada pull request. Os 140 cenários no navegador rodam sob demanda.
+- [Resultado](#resultado)
+- [Como funciona](#como-funciona)
+- [Cenários](#cenários)
+- [Ambiente](#ambiente)
+- [Como executar](#como-executar)
+- [Saídas](#saídas)
+- [Testes](#testes)
+- [Organização](#organização)
+- [Documentação](#documentação)
+- [Ferramenta de avaliação](#ferramenta-de-avaliação)
 
 ## Resultado
 
-Na última execução completa (Juice Shop v20.3.0), todos os **140/140 cenários foram aprovados**.
+Execução de referência em 28/11/2026, no Juice Shop v20.3.0: **140 de 140 cenários aprovados**, com 721 passos e 4.976 requisições de API registradas.
 
-## Stack
+A aprovação mostra que o comportamento descrito no catálogo é reproduzível. Ela não substitui a validação humana de que o comportamento corresponde a um requisito correto.
 
-| Área | Tecnologias |
-|---|---|
-| Automação | Python 3.12+, Playwright, pytest |
-| Relatórios | python-docx, CSV, geração de texto com LLM |
-| Site de revisão | Python 3.13, Django 6.1, SQLite |
-| Infraestrutura | Docker Compose (Juice Shop com versão fixada), GitHub Actions |
+## Como funciona
+
+```text
+catálogo de cenários → execução (Playwright) → evidências → texto (LLM) → DOCX e CSV
+```
+
+1. **Catálogo:** cada cenário declara ator, pré-condição, ações e critério esperado.
+2. **Execução:** o Playwright realiza as ações no navegador.
+3. **Validação:** o critério esperado é comparado com o que a interface apresentou.
+4. **Evidências:** por passo, captura PNG, registro JSON/Markdown e tráfego em HAR 1.2, com senhas e tokens mascarados.
+5. **Texto:** o modelo recebe a ficha do cenário e a evidência textual já mascarada. As capturas **não são enviadas** a ele, para reduzir custo; elas servem à revisão humana.
+6. **Relatórios:** DOCX por domínio, relatório geral e CSV, montados a partir dos textos já gravados.
+
+Cada relatório aponta para o texto que o gerou, e cada texto para a evidência do passo.
 
 ## Cenários
 
-São 78 cenários-base e 62 complementares. Os complementares cobrem fluxos alternativos, como formulário incompleto, ação sem login e dados inválidos, e comportamentos fora do caminho feliz.
+78 cenários-base e 62 complementares, estes com fluxos alternativos, ação sem login, dados inválidos e comportamentos incoerentes com uma loja de sucos.
 
 | Domínio | Base | Complementares | Total |
 |---|---:|---:|---:|
@@ -45,62 +54,90 @@ São 78 cenários-base e 62 complementares. Os complementares cobrem fluxos alte
 | Perfil (PER) | 6 | 10 | 16 |
 | **Total** | **78** | **62** | **140** |
 
-## Como rodar a automação
+## Ambiente
 
-Precisa de Python 3.12+ e Docker.
+Versões da execução de referência:
+
+| Componente | Versão |
+|---|---|
+| OWASP Juice Shop | v20.3.0 (Docker, `127.0.0.1:3000`) |
+| Sistema | Windows 11 Pro |
+| Python | 3.13 |
+| Playwright / Chromium | 1.65.0 / 158.0.8127.18 |
+| Janela do navegador | 1440 × 900 |
+
+Os textos entregues foram gerados com o identificador `claude-sonnet-5` e a versão 4 do prompt. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+
+## Como executar
+
+Requer Python 3.12+ e Docker.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m playwright install chromium
-python run.py --start-app --all
+Copy-Item .env.example .env
 ```
 
-Também dá para rodar um cenário (`--scenario CEN-CAR-03`) ou um domínio (`--domain CHK`).
-
-Para gerar os textos e relatórios a partir das evidências:
+Executar os cenários:
 
 ```powershell
-python -m reporting.humanizer --all                  # precisa de chave da LLM no .env
-python -m reporting.docx_generator                   # usa os textos já gerados
+python run.py --start-app --all                      # os 140
+python run.py --start-app --domain CHK               # um domínio
+python run.py --start-app --scenario CEN-CAR-03      # um cenário
+```
+
+Gerar textos e relatórios:
+
+```powershell
+python -m reporting.humanizer --all                  # só gera o que falta; requer chave no .env
+python -m reporting.docx_generator
 python -m reporting.csv_export
 ```
 
-Detalhes de configuração, formato das evidências e opções de cada comando estão em [docs/guia-automacao.md](docs/guia-automacao.md).
+Os textos e DOCX da execução de referência já estão no repositório. Não é preciso executar nada para consultá-los.
 
-## Como rodar o site de revisão
+## Saídas
 
-```powershell
-cd review-app
-pip install -r requirements-dev.txt
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver
-```
-
-O `seed_demo` cria contas de demonstração e mostra a senha no terminal. Mais sobre o site em [review-app/README.md](review-app/README.md).
+| Pasta | Conteúdo |
+|---|---|
+| `reports/executions/` | evidências por cenário: JSON, Markdown, PNG e HAR |
+| `reports/humanized/` | texto de cada cenário, um JSON por cenário |
+| `reports/docx/` | seis relatórios por domínio e o relatório geral |
+| `reports/csv/` | `cenarios.csv` e `passos.csv` |
 
 ## Testes
 
 ```powershell
 python -m pytest -q
-cd review-app; python manage.py test review
 ```
+
+Rodam no GitHub Actions a cada push na `main` e em pull requests. A execução dos 140 cenários no navegador roda sob demanda, em **Actions → Testes → Run workflow**.
 
 ## Organização
 
 ```text
-automation/    navegador, ações e validação dos cenários
-reporting/     evidências, textos, DOCX e CSV
-scenarios/     catálogo dos cenários
-reports/       evidências das execuções, textos e relatórios gerados
-review-app/    site de revisão (Django)
-juice-shop/    docker compose da aplicação testada
+automation/    navegador, ações, pré-condições, rede e validação
+reporting/     evidências, geração de texto (LLM), DOCX e CSV
+scenarios/     catálogos de cenários
+reports/       resultados da execução
+juice-shop/    Docker Compose da aplicação, com versão fixada
 tests/         testes da automação
 tools/         gerador dos cenários complementares
-run.py         ponto de entrada da execução
+run.py         ponto de entrada
 ```
+
+## Documentação
+
+- [Guia da automação](docs/guia-automacao.md): configuração, formato das evidências e opções dos comandos.
+- [Fichas dos cenários complementares](docs/fichas_cenarios_alternativos.md).
+- [Seção de método](docs/metodo-verificacao-automatizada.tex): verificação automatizada e papel dos avaliadores.
+- [Estado da pesquisa](docs/relatorio-estado.md): itens resolvidos e pendentes.
+
+## Ferramenta de avaliação
+
+A avaliação humana dos textos usa um site auxiliar, mantido em [juice-shop-review](https://github.com/yhsww/juice-shop-review), que lê os resultados deste repositório.
 
 ## Aviso
 

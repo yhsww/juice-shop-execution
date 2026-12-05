@@ -9,7 +9,7 @@ Atualizado em 2026-12-03, com base na versão mais recente do repositório `juic
 - Papel da LLM: só redige o texto a partir da evidência. Quem decide se o cenário passou é a execução.
   - Os 140 textos foram gerados pelo `claude-sonnet-5`, com a versão 4 do prompt, a partir do catálogo e da evidência textual, sem imagens.
   - Cada texto guarda uma impressão digital (catálogo + evidência + versão do prompt + modelo).
-- Avaliação: há um site de revisão (Django) para avaliação cega por dois avaliadores (A e B) e uma moderação.
+- Avaliação: há um site de revisão (Django), ferramenta auxiliar mantida no repositório [juice-shop-review](https://github.com/yhsww/juice-shop-review), para avaliação cega por dois avaliadores (A e B) e uma moderação.
   - Veredito em três níveis: conforme, conforme com ressalvas, não conforme.
   - A concordância é medida pelo kappa de Cohen, e há trilha de auditoria.
   - O repositório não contém avaliações realizadas.
@@ -25,7 +25,7 @@ Atualizado em 2026-12-03, com base na versão mais recente do repositório `juic
 | 4 | Como foi feito | Resolvida | Guia da automação: catálogo → execução → evidências → humanização → DOCX/CSV, com rastreabilidade | Nada essencial |
 | 5 | Ambiente | Resolvida, com ressalvas | Imagem fixada v20.3.0, Compose, `.env.example`, dependências declaradas | Registrar as versões efetivas usadas na execução (Python, Playwright, Chromium, máquina). Os documentos citam Python 3.10+ e 3.12+ |
 | 6 | Justificar a avaliação e treinar os avaliadores | Parcial | Revisão cega A/B, moderação, veredito em três níveis, kappa de Cohen, auditoria | Justificar o critério e a escala do veredito, escrever o guia do avaliador, fazer o treino e a calibração com exemplos, executar a avaliação e reportar o kappa |
-| 7 | Descrever como foi feita a automação | Resolvida | README, guia da automação e README do site de revisão | Nada essencial |
+| 7 | Descrever como foi feita a automação | Resolvida | README e guia da automação | Nada essencial |
 
 **Resumo:** os itens 3, 4 e 7 estão resolvidos e o 5 está resolvido com ressalvas. Os itens 1, 2 e 6 estão parciais: a automação e a infraestrutura existem, mas faltam o protocolo do piloto, a justificativa do modelo e a avaliação humana em si, com guia e treino dos avaliadores.
 
