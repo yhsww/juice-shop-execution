@@ -15,8 +15,7 @@ from docx.shared import Inches, Pt
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-from reporting.humanizer import humanize_scenario
-from reporting.report import _observed_behavior, _observed_messages
+from reporting.humanizer import load_cached
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCENARIOS = ROOT / "scenarios"
@@ -41,80 +40,6 @@ def normalize(value: Any, limit: int | None = None) -> str:
     if limit and len(text) > limit:
         return text[: limit - 1] + "…"
     return text
-
-
-def humanize_text(value: Any, limit: int = 1200) -> str:
-    """Converte evidência textual em texto funcional, limpo e legível."""
-    text = normalize(value, limit)
-    if not text:
-        return ""
-
-    # URLs, rotas e detalhes técnicos pertencem aos artefatos de execução,
-    # não à narrativa funcional do DOCX.
-    import re
-    text = re.sub(r"https?://\S+", "", text)
-    text = re.sub(r"(?<!\w)/#/[A-Za-z0-9_./?=&%-]+", "", text)
-    text = re.sub(r"\s{2,}", " ", text).strip()
-    text = text.replace("Falha de automação:", "A aplicação não concluiu a ação esperada: ")
-    text = text.replace("Nenhuma mudança visual relevante detectada.", "")
-    return normalize(text, limit)
-
-
-def humanize_observation(execution: dict[str, Any] | None) -> str:
-    """Retorna uma conclusão curta baseada apenas no que foi observado."""
-    if not execution:
-        return "Execução não localizada."
-
-    raw = _observed_behavior(execution)
-    text = humanize_text(raw, 1600)
-
-    # O helper de evidência pode cair em URL quando não há observação textual.
-    # Nesse caso, não levamos a URL para o documento.
-    if not text or text.lower().startswith("a execução foi concluída na url observada"):
-        final_text = humanize_text(execution.get("final_visible_text"), 900)
-        if final_text:
-            return f"A execução foi concluída com o estado visível registrado na interface: {final_text}."
-        return "A execução foi concluída sem mudança de estado adicional registrada."
-
-    return text
-
-
-def humanize_messages(execution: dict[str, Any] | None) -> str:
-    if not execution:
-        return "Não registrado."
-
-    messages = []
-    for item in _observed_messages(execution):
-        text = humanize_text(item, 500)
-        if text:
-            messages.append(text)
-
-    return " ".join(messages[:8]) if messages else "Nenhuma mensagem relevante registrada."
-
-
-def humanize_data(scenario: dict[str, Any], execution: dict[str, Any] | None) -> str:
-    if not execution:
-        return humanize_text(scenario.get("data")) or "Não registrado."
-
-    values: list[str] = []
-    for step in execution.get("steps", []):
-        value = humanize_text(step.get("data"), 500)
-        if value:
-            values.append(value)
-
-    if not values:
-        value = humanize_text(scenario.get("data"), 1200)
-        return value or "Nenhum dado informado."
-
-    unique: list[str] = []
-    seen: set[str] = set()
-    for value in values:
-        key = value.casefold()
-        if key not in seen:
-            seen.add(key)
-            unique.append(value)
-
-    return "; ".join(unique)[:1800]
 
 
 def shade(cell, fill: str = "D9EAF7") -> None:
@@ -266,81 +191,6 @@ def load_environment(path: Path) -> dict[str, str]:
     return env
 
 
-def action_description(action: dict[str, Any]) -> str:
-    """Converte uma ação técnica do catálogo em ação funcional curta."""
-    typ = str(action.get("type", "")).upper()
-    target = action.get("target") or {}
-    target_name = (
-        target.get("name")
-        or target.get("label")
-        or target.get("text")
-        or target.get("role")
-        or "elemento"
-    )
-
-    if typ == "NAVIGATE":
-        return "Acessar a área correspondente da aplicação"
-    if typ == "FILL":
-        return f'Preencher "{target_name}"'
-    if typ == "CLICK":
-        return f'Clicar em "{target_name}"'
-    if typ == "SELECT":
-        return f'Selecionar "{action.get("value", "")}" em "{target_name}"'
-    if typ == "PRESS":
-        return f'Pressionar "{action.get("key", "Enter")}" em "{target_name}"'
-    if typ == "CHECK":
-        return f'Marcar "{target_name}"'
-    if typ == "UNCHECK":
-        return f'Desmarcar "{target_name}"'
-    if typ == "WAIT":
-        return 'Aguardar a estabilização da interface'
-    if typ == "ASSERT_ENABLED":
-        return f'Verificar se "{target_name}" está habilitado'
-    if typ == "ASSERT_DISABLED":
-        return f'Verificar se "{target_name}" está desabilitado'
-    if typ == "ASSERT_SELECTED":
-        return f'Verificar se "{target_name}" está selecionado'
-    return f'Executar a ação "{typ}"'
-
-
-def detailed_flow(
-    scenario: dict[str, Any],
-    execution: dict[str, Any] | None,
-) -> str:
-    """Produz uma descrição funcional curta e humanizada.
-
-    O fluxo do catálogo é a fonte principal. A execução só complementa a
-    descrição quando houver evidência funcional útil; URLs, waits e detalhes
-    de automação nunca entram na narrativa.
-    """
-    base = humanize_text(scenario.get("flow"), 1000)
-    if base:
-        return base
-
-    name = humanize_text(scenario.get("name"), 500)
-    actor = humanize_text(scenario.get("actor"), 200)
-    if name:
-        return f"{actor + ' ' if actor else ''}realiza o cenário {name.lower()}."
-
-    return "Executar o cenário conforme definido."
-
-
-
-def observed_result(execution: dict[str, Any] | None) -> str:
-    return humanize_observation(execution)
-
-
-
-def observed_messages(execution: dict[str, Any] | None) -> str:
-    return humanize_messages(execution)
-
-
-
-def observed_data(scenario: dict[str, Any], execution: dict[str, Any] | None) -> str:
-    return humanize_data(scenario, execution)
-
-
-
 def add_environment(doc: Document, env: dict[str, str]) -> None:
     doc.add_heading("Ficha de Ambiente", level=1)
     add_table(
@@ -365,14 +215,15 @@ def add_domain_header(doc: Document, domain: str) -> None:
 def add_scenario(
     doc: Document,
     scenario: dict[str, Any],
-    execution: dict[str, Any] | None,
-    humanized: dict[str, Any] | None = None,
+    execution: dict[str, Any],
+    text: dict[str, Any],
 ) -> None:
-    # Estrutura mantida na mesma ordem e com os mesmos campos do modelo fornecido.
+    """Ficha e passos do cenário. A narrativa vem somente do texto da LLM;
+    as capturas ficam no documento para a revisão humana."""
     doc.add_heading("Ficha de Cenário", level=2)
 
     domain = str(scenario.get("domain") or "")
-    flow_text = humanized.get("flow") if humanized else detailed_flow(scenario, execution)
+    flow_text = text.get("flow")
     # Catálogos com "flow_type" (Principal/Alternativo/Incoerente) mostram o tipo
     # de fluxo exigido pelo template AMBOLS antes da descrição.
     if scenario.get("flow_type"):
@@ -383,10 +234,10 @@ def add_scenario(
         ["Nome do cenário", scenario.get("name", "")],
         ["Ator", scenario.get("actor", "")],
         ["Fluxo", flow_text],
-        ["Pré-condição (estado inicial)", humanized.get("precondition") if humanized else scenario.get("precondition", "")],
-        ["Resultado observado (mudança de estado)", humanized.get("observed_result") if humanized else observed_result(execution)],
-        ["Mensagens exibidas ao usuário", "\n".join(humanized.get("messages", [])) if humanized else observed_messages(execution)],
-        ["Dados manipulados", humanized.get("data") if humanized else observed_data(scenario, execution)],
+        ["Pré-condição (estado inicial)", text.get("precondition")],
+        ["Resultado observado (mudança de estado)", text.get("observed_result")],
+        ["Mensagens exibidas ao usuário", "\n".join(text.get("messages", []))],
+        ["Dados manipulados", text.get("data")],
         ["Coerente com loja de sucos?", scenario.get("coherent", "") or "Sim"],
         ["Justificativa", scenario.get("justification", "")],
         ["Requisito candidato (opcional)", scenario.get("requirement", "")],
@@ -402,63 +253,17 @@ def add_scenario(
     # Exatamente como no modelo: tabela imediatamente vinculada à ficha.
     doc.add_heading("Passos Executados (Tabela anexa à ficha de cenário)", level=2)
 
+    by_number = {str(item.get("number")): item for item in text.get("steps", [])}
     step_rows: list[list[str]] = []
-    if execution:
-        for step in execution.get("steps", []):
-            response = normalize(step.get("observed_result"))
-            if not response or "Nenhuma mudança visual relevante detectada." in response:
-                # Não inventa uma resposta: mantém somente a ausência de
-                # evidência adicional registrada pelo executor.
-                response = "Nenhuma resposta adicional registrada."
-
-            if step.get("error"):
-                response = f"Falha durante a execução: {normalize(step.get('error'))}"
-
-            humanized_steps = (
-                humanized.get("steps", [])
-                if isinstance(humanized, dict)
-                else []
-            )
-            if not isinstance(humanized_steps, list):
-                humanized_steps = []
-
-            humanized_step = next(
-                (
-                    item
-                    for item in humanized_steps
-                    if isinstance(item, dict)
-                    and str(item.get("number")) == str(step.get("step"))
-                ),
-                None,
-            )
-
-            if humanized_step:
-                user_action = normalize(humanized_step.get("action"))
-                step_data = normalize(humanized_step.get("data")) or "—"
-                response = normalize(humanized_step.get("response")) or response
-            else:
-                raw_action = step.get("user_action")
-                if raw_action:
-                    user_action = normalize(raw_action)
-                elif isinstance(step.get("action"), dict):
-                    user_action = action_description(step["action"])
-                else:
-                    user_action = normalize(step.get("action")) or "Ação não registrada."
-                step_data = normalize(step.get("data")) or "—"
-
-            step_rows.append(
-                [
-                    str(step.get("step", "")),
-                    user_action,
-                    step_data,
-                    response,
-                ]
-            )
-
-    if not step_rows:
-        # Não inventa uma execução quando o artefato não existe.
+    for step in execution.get("steps", []):
+        item = by_number[str(step.get("step"))]
         step_rows.append(
-            ["—", "Nenhum passo executado registrado.", "—", "Evidência não registrada."]
+            [
+                str(step.get("step", "")),
+                normalize(item.get("action")),
+                normalize(item.get("data")) or "—",
+                normalize(item.get("response")),
+            ]
         )
 
     add_table(
@@ -470,21 +275,53 @@ def add_scenario(
 
     # As capturas continuam sendo preservadas, mas sem criar uma nova seção
     # ou alterar a estrutura textual do modelo.
-    if execution:
-        for step in execution.get("steps", []):
-            screenshot = step.get("screenshot")
-            if not screenshot:
-                continue
-            path = Path(str(screenshot))
-            if not path.is_absolute():
-                path = ROOT / path
-            if path.exists():
-                try:
-                    p = doc.add_paragraph()
-                    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    p.add_run().add_picture(str(path), width=Inches(6.5))
-                except Exception:
-                    pass
+    for step in execution.get("steps", []):
+        screenshot = step.get("screenshot")
+        if not screenshot:
+            continue
+        path = Path(str(screenshot))
+        if not path.is_absolute():
+            path = ROOT / path
+        if path.exists():
+            try:
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.add_run().add_picture(str(path), width=Inches(6.5))
+            except Exception:
+                pass
+
+
+def load_texts(
+    scenarios: list[dict[str, Any]],
+    executions: dict[str, dict[str, Any]],
+    folder: Path,
+) -> dict[str, dict[str, Any]]:
+    """Textos da LLM já gravados. O DOCX não chama a API nem gera texto próprio:
+    se faltar execução ou texto de algum passo, para com a lista do que falta."""
+    texts: dict[str, dict[str, Any]] = {}
+    missing: list[str] = []
+    for scenario in scenarios:
+        sid = str(scenario.get("id") or "")
+        execution = executions.get(sid)
+        if not execution:
+            missing.append(f"{sid} (sem execução)")
+            continue
+        cached = load_cached(folder / f"{sid}.json")
+        if cached is None:
+            missing.append(f"{sid} (sem texto)")
+            continue
+        content = cached["content"]
+        covered = {str(item.get("number")) for item in content.get("steps", [])}
+        if any(str(step.get("step")) not in covered for step in execution.get("steps", [])):
+            missing.append(f"{sid} (passos sem texto)")
+            continue
+        texts[sid] = content
+    if missing:
+        raise SystemExit(
+            "O DOCX usa apenas os textos da LLM. Faltam: " + ", ".join(missing)
+            + ". Gere com: python -m reporting.humanizer --scenario ID"
+        )
+    return texts
 
 
 def scenario_order(scenario: dict[str, Any]) -> tuple[str, int, str]:
@@ -533,7 +370,7 @@ def create_document(
         for scenario_index, scenario in enumerate(selected):
             if scenario_index:
                 doc.add_page_break()
-            add_scenario(doc, scenario, executions.get(str(scenario.get("id"))), humanized.get(str(scenario.get("id"))))
+            add_scenario(doc, scenario, executions[str(scenario.get("id"))], humanized[str(scenario.get("id"))])
 
     doc.save(out / filename)
 
@@ -551,14 +388,7 @@ def main() -> int:
     parser.add_argument("--results", type=Path, default=None)
     parser.add_argument("--environment", type=Path, default=DEFAULT_ENV)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT)
-    parser.add_argument(
-        "--humanize",
-        choices=["auto", "llm", "deterministic"],
-        default="auto",
-        help="Humanização das descrições: LLM, determinística ou automática.",
-    )
     parser.add_argument("--humanized", type=Path, default=DEFAULT_HUMANIZED)
-    parser.add_argument("--force-humanize", action="store_true")
     args = parser.parse_args()
 
     scenarios = load_scenarios(args.scenarios)
@@ -593,29 +423,7 @@ def main() -> int:
     env = load_environment(args.environment)
     args.output.mkdir(parents=True, exist_ok=True)
 
-    humanized: dict[str, dict[str, Any]] = {}
-    if args.humanize in {"auto", "llm"}:
-        for scenario in scenarios:
-            sid = str(scenario.get("id") or "")
-            execution = executions.get(sid)
-            if not execution:
-                continue
-            try:
-                humanized[sid] = humanize_scenario(
-                    scenario,
-                    execution,
-                    args.humanized,
-                    force=args.force_humanize,
-                )
-            except Exception as exc:
-                if args.humanize == "llm":
-                    raise SystemExit(
-                        f"Falha na humanização LLM de {sid}: {exc}"
-                    ) from exc
-                print(
-                    f"[DOCX] LLM indisponível para {sid}; "
-                    f"usando descrição determinística: {exc}"
-                )
+    humanized = load_texts(scenarios, executions, args.humanized)
 
     domains = sorted(
         {str(item.get("domain")).upper() for item in scenarios if item.get("domain")}

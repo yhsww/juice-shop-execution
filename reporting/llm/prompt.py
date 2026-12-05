@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from typing import Any
 
 
@@ -158,21 +157,6 @@ HUMANIZER_SCHEMA: dict[str, Any] = {
 }
 
 
-def build_input(payload: dict[str, Any]) -> str:
-    return "\n".join(
-        [
-            "Transforme as evidências abaixo em documentação funcional altamente específica.",
-            "",
-            "ANTES DE ESCREVER:",
-            "- Analise todas as screenshots anexadas.",
-            "- Compare screenshots de momentos diferentes quando existirem.",
-            "- Extraia detalhes visuais concretos e combine-os com as evidências estruturadas.",
-            "- Nunca substitua detalhes visuais por frases genéricas.",
-            "",
-            "CATÁLOGO DO CENÁRIO:",
-            json.dumps(payload["catalog"], ensure_ascii=False, indent=2),
-            "",
-            "EVIDÊNCIAS DA EXECUÇÃO:",
-            json.dumps(payload["execution"], ensure_ascii=False, indent=2),
-        ]
-    )
+# Identificação do prompt na impressão digital: muda se o texto mudar.
+import hashlib as _hashlib  # noqa: E402
+PROMPT_SHA = _hashlib.sha256(HUMANIZER_SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:16]

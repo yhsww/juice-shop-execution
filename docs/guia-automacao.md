@@ -77,7 +77,7 @@ Sem o campo `auth`, a heurística antiga de autenticação continua valendo, ent
 
 ### Automação
 
-- **Python 3.10+** — linguagem principal.
+- **Python 3.12+** — linguagem principal.
 - **Playwright** — automação do navegador e interação com a interface real.
 - **Chromium** — navegador utilizado pelo Playwright.
 - **pytest** — testes unitários e validações da base do projeto.
@@ -131,7 +131,7 @@ juice-shop-execution/
 
 Instale:
 
-- Python 3.10 ou superior;
+- Python 3.12 ou superior (testado em 3.13);
 - Git;
 - Docker Desktop (Windows/macOS) ou Docker Engine + Docker Compose v2 (Linux).
 
@@ -204,10 +204,10 @@ Para humanização com Claude, configure o provedor e a chave no `.env`, por exe
 REPORTING_LLM_PROVIDER=claude
 ANTHROPIC_API_BASE_URL=https://api.anthropic.com
 ANTHROPIC_API_KEY=SUA_CHAVE_AQUI
-CLAUDE_LLM_MODEL=claude-sonnet-5
+CLAUDE_LLM_MODEL=claude-sonnet-5-5
 ```
 
-O modelo pode ser alterado para outro modelo Claude disponível na conta.
+Modelo atual: **Claude Sonnet 5.5** (`claude-sonnet-5-5`). Os 140 textos já entregues foram gerados antes, com o identificador `claude-sonnet-5`. As capturas de tela **não são enviadas ao Claude**, para reduzir custo; elas servem à revisão humana.
 
 **Nunca versione `.env`, chaves de API, tokens ou credenciais reais.**
 
@@ -323,20 +323,19 @@ O provedor e o modelo são definidos no `.env` (`REPORTING_LLM_PROVIDER`, `CLAUD
 | `python -m reporting.humanizer --all --refresh-stale` | regera só os cuja evidência ou modelo mudou |
 | `python -m reporting.humanizer --all --force` | regera todos (cobra de novo) |
 
+**Impressão digital e reaproveitamento.** Cada texto guarda `fingerprint`, `provider`, `model`, `prompt_sha` e `generated_at`. A impressão digital cobre o catálogo, a evidência textual preparada (sem os relatórios brutos), o provedor, o modelo e o hash do prompt. Ela não depende de caminhos da máquina. Por isso, `--refresh-stale` marca como desatualizados os textos gerados antes dessa mudança: hoje são todos os 140, e regerar custa uma chamada por cenário. O `--all` comum continua reaproveitando sem chamar a API.
+
 ## 12. Gerar os relatórios DOCX
 
 ```powershell
-python -m reporting.docx_generator --humanize llm
+python -m reporting.docx_generator
 ```
 
-Monta os DOCX a partir das evidências e dos textos de `reports/humanized/`. Se todos os textos já existem, não chama a LLM. Dentro de cada documento os cenários ficam agrupados por domínio e em ordem numérica (CHK-01, CHK-02 … CHK-44).
+Monta os DOCX a partir das evidências e dos textos da LLM já gravados em `reports/humanized/`. O gerador não chama a API nem cria texto próprio: se faltar o texto de algum cenário ou passo, ele para e lista o que falta. Dentro de cada documento os cenários ficam agrupados por domínio e em ordem numérica (CHK-01, CHK-02 … CHK-44).
 
 | Opção | Uso |
 |---|---|
-| `--humanize auto` | usa a LLM e recorre à descrição determinística se o provedor falhar |
-| `--humanize deterministic` | sem LLM |
 | `--output <pasta>` | grava em outra pasta (padrão: `reports/docx/`) |
-| `--force-humanize` | regera todos os textos antes (cobra de novo) |
 
 O gerador sempre grava os 7 arquivos; por isso não use `--scenario` para atualizar os relatórios oficiais (os documentos ficariam só com aquele cenário). Feche os DOCX no Word antes de gerar.
 
@@ -370,7 +369,7 @@ reports/docx/
 
 Estrutura de cada cenário: Ficha de Ambiente, Guia de Domínio, Ficha de Cenário, Passos Executados e capturas de tela.
 
-**Versão do catálogo `catalogo-v1`:** 140/140 cenários aprovados (Juice Shop v20.3.0, 2026-11-28); os 140 textos foram gerados pelo `claude-sonnet-5` com a mesma entrada (catálogo + evidência textual, sem imagens).
+**Versão do catálogo `catalogo-v1`:** 140/140 cenários aprovados (Juice Shop v20.3.0, 2026-11-28); os 140 textos foram gerados pelo identificador `claude-sonnet-5` com a mesma entrada (catálogo + evidência textual, sem imagens).
 
 Rastreabilidade:
 
@@ -404,7 +403,7 @@ python -m reporting.humanizer --all
 3. Gerar os DOCX:
 
 ```powershell
-python -m reporting.docx_generator --humanize llm
+python -m reporting.docx_generator
 ```
 
 4. Exportar os CSV:

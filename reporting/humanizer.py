@@ -5,10 +5,12 @@ import hashlib
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from reporting.llm.client import LLMHumanizerError, humanize
+from reporting.llm.client import LLMHumanizerError, humanize, settings
+from reporting.llm.prompt import PROMPT_SHA
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCENARIOS = ROOT / "scenarios"
@@ -19,22 +21,17 @@ PROMPT_VERSION = "4"
 MAX_REPORT_CHARS = 30000
 
 
-def collect_artifacts(scenario_id: str, executions_dir: Path) -> dict[str, Any]:
-    """Coleta todos os relatórios textuais e screenshots do cenário."""
-    reports = []
-    for path in sorted(executions_dir.glob(f"{scenario_id}*")):
-        if path.is_file() and path.suffix.lower() in {".json", ".md", ".txt"}:
-            try:
-                content = path.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            reports.append({"name": path.name, "content": content[:MAX_REPORT_CHARS]})
-    screenshots = [
-        str(path.resolve())
+def collect_screenshots(scenario_id: str, executions_dir: Path) -> list[Path]:
+    """Capturas de tela do cenário.
+
+    Os relatórios textuais brutos não são enviados à LLM: a evidência entra pela
+    forma preparada (prepare_execution), que mascara dados sensíveis.
+    """
+    return [
+        path.resolve()
         for path in sorted(executions_dir.glob(f"{scenario_id}*.png"))
         if path.is_file()
     ]
-    return {"reports": reports, "screenshots": screenshots}
 
 
 def normalize(value: Any, limit: int = 1200) -> str:
@@ -133,6 +130,7 @@ def prepare_catalog(scenario: dict[str, Any]) -> dict[str, Any]:
 def fingerprint(catalog: dict[str, Any], execution: dict[str, Any], model: str) -> str:
     payload = {
         "prompt_version": PROMPT_VERSION,
+        "prompt_sha": PROMPT_SHA,
         "model": model,
         "catalog": catalog,
         "execution": execution,
@@ -152,21 +150,6 @@ def load_cached(path: Path) -> dict[str, Any] | None:
     return cached
 
 
-def configured_model() -> str:
-    provider = os.environ.get("REPORTING_LLM_PROVIDER", "gemini").strip().lower()
-    model_vars = {
-        "groq": "GROQ_LLM_MODEL",
-        "openai": "OPENAI_LLM_MODEL",
-        "kimi": "KIMI_LLM_MODEL",
-        "gemini": "GEMINI_LLM_MODEL",
-        "claude": "CLAUDE_LLM_MODEL",
-    }
-    env_name = model_vars.get(provider)
-    if env_name:
-        return os.environ.get(env_name, "").strip()
-    return ""
-
-
 def humanize_scenario(
     scenario: dict[str, Any],
     execution: dict[str, Any],
@@ -183,22 +166,25 @@ def humanize_scenario(
     texto. reuse_existing=False volta ao critério antigo (regera quando a
     impressão digital muda); force=True sempre regera.
     """
-    model = configured_model() or "unknown-model"
+    s = settings(require_key=False)
+    model = f"{s.name}:{s.model}"
     catalog = prepare_catalog(scenario)
     evidence = prepare_execution(execution)
-    evidence["artifacts"] = collect_artifacts(
-        str(scenario["id"]),
-        executions_dir or DEFAULT_EXECUTIONS,
-    )
+    shots = collect_screenshots(str(scenario["id"]), executions_dir or DEFAULT_EXECUTIONS)
+    # Impressão digital com nomes de arquivo, não caminhos: o mesmo texto é
+    # reconhecido em outra máquina.
+    fp = fingerprint(catalog, {**evidence, "screenshots": [p.name for p in shots]}, model)
     path = output_dir / f"{scenario['id']}.json"
-    fp = fingerprint(catalog, evidence, model)
 
     if not force:
         cached = load_cached(path)
         if cached is not None and (reuse_existing or cached.get("fingerprint") == fp):
             return cached["content"]
 
-    content = humanize({"catalog": catalog, "execution": evidence})
+    content = humanize({
+        "catalog": catalog,
+        "execution": {**evidence, "artifacts": {"screenshots": [str(p) for p in shots]}},
+    })
     sanitized = sanitize_output(content)
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -207,6 +193,11 @@ def humanize_scenario(
             {
                 "scenario_id": scenario["id"],
                 "fingerprint": fp,
+                "provider": s.name,
+                "model": s.model,
+                "prompt_version": PROMPT_VERSION,
+                "prompt_sha": PROMPT_SHA,
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "content": sanitized,
             },
             ensure_ascii=False,

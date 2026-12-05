@@ -63,7 +63,7 @@ Para gerar os textos e relatórios a partir das evidências:
 
 ```powershell
 python -m reporting.humanizer --all                  # precisa de chave da LLM no .env
-python -m reporting.docx_generator --humanize llm
+python -m reporting.docx_generator                   # usa os textos já gerados
 python -m reporting.csv_export
 ```
 
