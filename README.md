@@ -35,7 +35,7 @@ catálogo de cenários → execução (Playwright) → evidências → texto (LL
 2. **Execução:** o Playwright realiza as ações no navegador.
 3. **Validação:** o critério esperado é comparado com o que a interface apresentou.
 4. **Evidências:** por passo, captura PNG, registro JSON/Markdown e tráfego em HAR 1.2, com senhas e tokens mascarados.
-5. **Texto:** o modelo recebe a ficha do cenário e a evidência textual já mascarada. As capturas **não são enviadas** a ele, para reduzir custo; elas servem à revisão humana.
+5. **Texto:** o modelo recebe a ficha do cenário e a evidência textual já mascarada. Nenhum provedor de LLM recebe imagens, para reduzir custo: as capturas servem à revisão humana.
 6. **Relatórios:** DOCX por domínio, relatório geral e CSV, montados a partir dos textos já gravados.
 
 Cada relatório aponta para o texto que o gerou, e cada texto para a evidência do passo.
@@ -66,7 +66,7 @@ Versões da execução de referência:
 | Playwright / Chromium | 1.65.0 / 158.0.8127.18 |
 | Janela do navegador | 1440 × 900 |
 
-Os textos entregues foram gerados com o identificador `claude-sonnet-5` e a versão 4 do prompt. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+Os textos entregues foram gerados com o identificador `claude-sonnet-5` e a versão 4 do prompt. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
 
 ## Como executar
 
