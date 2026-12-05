@@ -14,7 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -146,6 +146,7 @@ def scenario_detail(request, scenario_id: str):
     pending_after = [i for i in ids[position + 1:] + ids[:position] if i not in done]
     return render(request, "review/scenario_detail.html", {
         "scenario": scenario,
+        "traffic_available": catalog.har_path(scenario.id) is not None,
         "form": form,
         "evaluation": evaluation,
         "steps": [(step, form[f"step_{step.number}"]) for step in scenario.steps],
@@ -541,6 +542,16 @@ def moderator_scenario_detail(request, scenario_id: str):
         "position": position + 1,
         "total": len(ids),
     })
+
+
+@login_required
+@require_role(*EVALUATORS)
+def scenario_traffic(request, scenario_id: str):
+    """Chamadas de API do cenário para a visualização. Não contém avaliações de ninguém."""
+    chamadas = catalog.traffic(scenario_id)
+    if chamadas is None:
+        raise Http404("Sem chamadas registradas para este cenário.")
+    return JsonResponse({"cenario": scenario_id, "chamadas": chamadas}, json_dumps_params={"ensure_ascii": False})
 
 
 @login_required
