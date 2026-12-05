@@ -1,4 +1,4 @@
-{% extends "review/base.html" %}{% load review_extras %}
+{% extends "review/base.html" %}{% load review_extras static %}
 {% block title %}{{ scenario.id }}{% endblock %}
 {% block progress %}{% include "review/_progress.html" %}{% endblock %}
 {% block content %}
@@ -64,15 +64,38 @@
       </ol>
     </section>
 
+    {% if traffic_available %}
+    <link rel="stylesheet" href="{% static 'review/traffic.css' %}">
+    <h2 id="api">Chamadas de API</h2>
+    <section class="card traffic" data-traffic-url="{% url 'scenario_traffic' scenario.id %}">
+      <p class="muted small" data-traffic-state aria-live="polite">Carregando chamadas…</p>
+      <div class="traffic-view" hidden>
+        <div class="traffic-filters">
+          <input type="search" data-traffic-filter placeholder="Filtrar por rota ou método" aria-label="Filtrar chamadas por rota ou método">
+          <select data-traffic-status aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            <option value="2">2xx</option>
+            <option value="3">3xx</option>
+            <option value="4">4xx</option>
+            <option value="5">5xx</option>
+          </select>
+        </div>
+        <div class="traffic-body">
+          <ol class="traffic-list" data-traffic-list aria-label="Chamadas de API"></ol>
+          <div class="traffic-detail" data-traffic-detail aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+    <script src="{% static 'review/traffic.js' %}" defer></script>
+    {% endif %}
+
     <nav class="bottom-nav card" aria-label="Próximo cenário">
-      <div>{% if previous_id %}<a href="{% url 'scenario_detail' previous_id %}">← {{ previous_id }}</a>{% endif %}</div>
       <div class="center">
         {% if next_id %}<button type="submit" name="save_next" value="1" class="btn">Salvar e ir para {{ next_id }} →</button>{% endif %}
         <div class="muted">{{ position }} de {{ total }} · você avaliou {{ done }}
           {% if next_pending_id %} · <a href="{% url 'scenario_detail' next_pending_id %}">próximo pendente: {{ next_pending_id }}</a>{% endif %}
         </div>
       </div>
-      <div class="end">{% if next_id %}<a href="{% url 'scenario_detail' next_id %}">{{ next_id }} sem salvar →</a>{% endif %}</div>
     </nav>
   </div>
 

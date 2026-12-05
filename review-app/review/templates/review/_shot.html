@@ -7,5 +7,5 @@
   <button type="button" class="browser-view" data-zoom="{{ shot_url }}" aria-label="Ampliar a captura do passo {{ step.number }}">
     <img src="{{ shot_url }}" alt="Tela da aplicação no passo {{ step.number }}{% if step.route %} ({{ step.route }}){% endif %}" loading="lazy">
   </button>
-  <figcaption>Passo {{ step.number }}{% if step.route %} · <span class="mono">{{ step.route }}</span>{% endif %} · clique para ampliar</figcaption>
+  <figcaption>Passo {{ step.number }}{% if step.route %} · <span class="mono">{{ step.route }}</span>{% endif %}</figcaption>
 </figure>

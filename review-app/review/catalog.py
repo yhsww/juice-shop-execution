@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.conf import settings
 
@@ -153,6 +154,70 @@ def har_path(scenario_id: str) -> Path | None:
         return None
     path = Path(settings.CATALOG_EXECUTIONS_DIR) / name
     return path if path.is_file() else None
+
+
+CABECALHOS_OCULTOS = {"authorization", "cookie", "set-cookie", "x-auth-token"}
+CORPO_MAX = 200_000  # caracteres por corpo; acima disso o texto é cortado e sinalizado
+
+
+def _cabecalhos(lista: Any) -> list[dict[str, str]]:
+    """Cabeçalhos do HAR sem credenciais (autorização e cookies nunca vão para a tela)."""
+    saida = []
+    for item in lista or ():
+        nome = str(item.get("name", ""))
+        if nome.lower() in CABECALHOS_OCULTOS:
+            continue
+        saida.append({"nome": nome, "valor": str(item.get("value", ""))})
+    return saida
+
+
+def _corpo(texto: Any) -> dict[str, Any] | None:
+    """Corpo da mensagem: JSON já interpretado quando possível, senão texto bruto."""
+    if not isinstance(texto, str) or not texto:
+        return None
+    truncado = len(texto) > CORPO_MAX
+    texto = texto[:CORPO_MAX]
+    try:
+        return {"formato": "json", "dados": json.loads(texto), "truncado": truncado}
+    except json.JSONDecodeError:
+        return {"formato": "texto", "texto": texto, "truncado": truncado}
+
+
+def traffic(scenario_id: str) -> list[dict[str, Any]] | None:
+    """Chamadas de API do cenário (a partir do HAR mascarado); None se não houver HAR."""
+    path = har_path(scenario_id)
+    if path is None:
+        return None
+    try:
+        har = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    chamadas = []
+    for n, entry in enumerate(har.get("log", {}).get("entries", []), start=1):
+        req = entry.get("request", {})
+        res = entry.get("response", {})
+        conteudo = res.get("content", {})
+        url = str(req.get("url", ""))
+        partes = urlsplit(url)
+        caminho = partes.path + (f"?{partes.query}" if partes.query else "")
+        chamadas.append({
+            "n": n,
+            "metodo": str(req.get("method", "")),
+            "url": url,
+            "caminho": caminho,
+            "status": int(res.get("status", 0) or 0),
+            "tempo_ms": round(float(entry.get("time", 0) or 0)),
+            "requisicao": {
+                "cabecalhos": _cabecalhos(req.get("headers")),
+                "corpo": _corpo((req.get("postData") or {}).get("text")),
+            },
+            "resposta": {
+                "cabecalhos": _cabecalhos(res.get("headers")),
+                "tipo": str(conteudo.get("mimeType", "")),
+                "corpo": _corpo(conteudo.get("text")),
+            },
+        })
+    return chamadas
 
 
 def endpoints(scenario: Scenario) -> list[dict[str, object]]:

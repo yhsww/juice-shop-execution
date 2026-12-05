@@ -15,6 +15,7 @@ urlpatterns = [
     path("senha/", views.ChangePasswordView.as_view(), name="change_password"),
     path("cenarios/", views.scenario_list, name="scenario_list"),
     path("cenarios/<str:scenario_id>/", views.scenario_detail, name="scenario_detail"),
+    path("cenarios/<str:scenario_id>/chamadas.json", views.scenario_traffic, name="scenario_traffic"),
     path("capturas/<str:name>", views.screenshot, name="screenshot"),
     path("moderacao/", views.moderator_home, name="moderator_home"),
     path("mensagens/", chat.inbox, name="inbox"),

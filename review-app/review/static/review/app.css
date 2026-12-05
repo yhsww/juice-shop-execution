@@ -126,7 +126,6 @@ main.wrap { padding-top: var(--space-6); padding-bottom: calc(var(--space-8) * 3
 .nav a { white-space: nowrap; color: var(--top-muted); padding: var(--space-2) var(--space-3); border-radius: var(--radius-ctl); font-weight: 650; font-size: .92rem; transition: background .16s ease, color .16s ease; }
 .nav a:hover { background: var(--top-hover); color: var(--top-ink); text-decoration: none; }
 .nav a.on { color: var(--top-accent); background: transparent; box-shadow: none; display: inline-flex; align-items: center; gap: 6px; }
-.nav a.on::before { content: ""; width: 14px; height: 14px; flex: none; background: url("citrus-segment.svg") center / contain no-repeat; }
 .who { display: flex; align-items: center; gap: var(--space-2); font-size: .9rem; color: var(--muted); }
 .who .name { color: var(--top-ink); font-weight: 700; }
 .who > span { white-space: nowrap; }
@@ -139,12 +138,7 @@ main.wrap { padding-top: var(--space-6); padding-bottom: calc(var(--space-8) * 3
 .theme-toggle svg { width: 18px; height: 18px; }
 .theme-toggle .icon-moon, :root[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
 :root[data-theme="dark"] .theme-toggle .icon-moon { display: inline; }
-.progress-pill { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-weight: 750; font-size: .82rem; }
-.progress-pill .bar { width: 56px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--fill-accent) 24%, white); overflow: visible; }
-.progress-pill .bar span { display: block; position: relative; height: 100%; background: var(--fill-accent); border-radius: inherit; transform-origin: left center; animation: progress-fill .5s ease-out both; }
-.progress-pill .bar span::after, .meter span::after { content: ""; position: absolute; z-index: 1; width: 18px; height: 18px; right: -10px; top: 50%; transform: translateY(-50%); background: url("mark.svg") center / contain no-repeat; }
-.progress-pill .bar span[data-progress="0"]::after, .meter span[data-progress="0"]::after { display: none; }
-.progress-pill .bar span[data-progress="100"]::after, .meter span[data-progress="100"]::after { width: 20px; height: 20px; background-image: url("juice-glass.svg"); }
+.progress-text { font-size: .85rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---------- botões e campos ---------- */
 .btn {
@@ -400,7 +394,7 @@ table.data tr:last-child td { border-bottom: 0; }
 
 /* ---------- revisões e comentários ---------- */
 .badge.request { background: var(--surface); border-color: var(--ink); }
-.badge.request::before { background: var(--fill-accent); }
+.badge.request::before { background: var(--muted); }
 .request-banner { border: 1px solid var(--ink); border-radius: var(--radius-card); background: var(--surface); padding: var(--space-3) var(--space-4); margin-top: var(--space-4); }
 .request-banner p { margin: var(--space-1) 0; }
 .request-box { border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: var(--space-2) var(--space-3); background: var(--surface-2); }
@@ -590,7 +584,7 @@ details.step-comment[open] summary { border-style: solid; color: var(--ink); bac
 .trace li::before { content: ""; position: absolute; top: var(--space-1); left: var(--space-3); right: 0; height: 2px; background: var(--line); }
 .trace li:last-child::before { display: none; }
 .trace li::after { content: ""; position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--muted); background: var(--surface); }
-.trace li.done::after { background: var(--fill-accent); border-color: var(--fill-accent); }
+.trace li.done::after { background: var(--ink); border-color: var(--ink); }
 .trace a { display: block; padding-right: var(--space-3); color: inherit; text-decoration: none; border-radius: var(--radius-ctl); }
 .trace-label { display: block; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .trace-value { display: block; font-size: .86rem; font-weight: 600; margin-top: var(--space-1); overflow-wrap: anywhere; }
@@ -663,7 +657,6 @@ fieldset.bare { border: 0; padding: 0; margin: 0; }
   .who .name, .who .role, .nav-user-extra, .brand-text { display: none; }
   .pager { font-size: .85rem; }
   .pager .crumbs { display: none; }
-  .progress-pill .bar { display: none; }
   .nav a { padding: var(--space-2) var(--space-2); }
   .topbar .who { gap: var(--space-1); }
   .scenario-row { grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-3); }
@@ -1143,8 +1136,7 @@ body:has(.auth-split) > main.wrap {
   .topbar .nav:not(:empty) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: space-around; gap: 0; padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0, 0, 0, .08); overflow-x: auto; }
   .topbar .nav a { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: 0; padding: var(--space-1) 2px; color: var(--muted); font-size: .7rem; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-ctl); }
   .topbar .nav a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: transparent; }
-  .topbar .nav a.on { color: var(--accent); background: var(--accent-soft); }
-  .topbar .nav a.on::before { width: 16px; height: 16px; border-radius: 0; background: url("citrus-segment.svg") center / contain no-repeat; }
+  .topbar .nav a.on { color: var(--ink); background: var(--surface-2); }
   .topbar .nav a:hover { background: var(--surface-2); color: var(--ink); }
   .topbar .who { margin-left: auto; }
   .topbar .nav a[data-short] { font-size: 0; }
@@ -1513,19 +1505,9 @@ body:has(.mod-review) main.wrap { padding-block: var(--space-4); }
   .report .banner { border: 1px solid #ccc; background: #fff !important; color: #111 !important; }
 }
 
-/* ---------- Laranjas no fundo: uma versão por tela ---------- */
-/* Início: papel de parede suave. Entrada: laranjas pontuais. Erros: as duas
-   juntas. Telas de trabalho: duas laranjas bem claras nas bordas, atrás dos
-   cartões (só aparecem nos espaços vazios). */
-body:has(.landing), .error-body { background-image: url("orange-wall.svg"); background-size: 320px 320px; background-attachment: fixed; }
+/* Fundo liso: sem laranjas decorativas atrás das telas. */
 .auth-brand::before { background-image: url("mark.svg"), url("mark.svg") !important; background-repeat: no-repeat !important; background-position: 86% 12%, 90% 60% !important; background-size: 72px 72px, 48px 48px !important; opacity: .14; }
 
-.error-body::before, .error-body::after,
-body:has(.topbar):not(:has(.landing))::before, body:has(.topbar):not(:has(.landing))::after { content: ""; position: fixed; z-index: -1; aspect-ratio: 1; background: url("mark.svg") center / contain no-repeat; pointer-events: none; }
-.error-body::before { width: 180px; left: -50px; top: 10%; transform: rotate(-20deg); opacity: .12; }
-.error-body::after { width: 120px; right: -20px; bottom: 8%; transform: rotate(16deg); opacity: .12; }
-body:has(.topbar):not(:has(.landing))::before { width: 280px; right: -90px; bottom: -90px; transform: rotate(-16deg); opacity: .06; }
-body:has(.topbar):not(:has(.landing))::after { width: 84px; left: -26px; top: 46%; transform: rotate(22deg); opacity: .05; }
 @media print { body::before, body::after { display: none !important; } }
 
 /* ---------- Topo: tudo cabe em notebooks (1366px) ---------- */

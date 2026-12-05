@@ -11,10 +11,10 @@
 </div>
 
 {% if not pending %}
-  <div class="banner agree done-banner list-banner" role="status"><img class="done-art" src="{% static 'review/juice-scene.svg' %}" alt="" aria-hidden="true">Todos os {{ total }} cenários foram avaliados. As avaliações permanecem editáveis.</div>
+  <div class="banner agree done-banner list-banner" role="status">Todos os {{ total }} cenários foram avaliados. As avaliações permanecem editáveis.</div>
 {% endif %}
 
-<details class="card guide"{% if not done %} open{% endif %}>
+<details class="card guide">
   <summary><strong>Critérios de avaliação</strong></summary>
   <p class="muted small mt-12">Cada cenário deve ser avaliado quanto à fidelidade da documentação (pré-condição, fluxo, resultado e passos) em relação às evidências registradas: capturas de tela e chamadas de API.</p>
   <ul class="guide-list">
