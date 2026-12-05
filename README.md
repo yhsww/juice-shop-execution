@@ -66,7 +66,7 @@ Versões da execução de referência:
 | Playwright / Chromium | 1.65.0 / 158.0.8127.18 |
 | Janela do navegador | 1440 × 900 |
 
-Os textos entregues foram gerados com o identificador `claude-sonnet-5` e a versão 4 do prompt. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
+Os textos entregues foram gerados com o identificador `claude-sonnet-5`: 121 com a versão 4 do prompt e os 19 reexecutados em 05/12/2026 com a versão 5. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
 
 ## Como executar
 
