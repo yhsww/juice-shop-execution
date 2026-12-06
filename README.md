@@ -66,8 +66,6 @@ Versões da execução de referência:
 | Playwright / Chromium | 1.65.0 / 158.0.8127.18 |
 | Janela do navegador | 1440 × 900 |
 
-Os textos entregues foram gerados com o identificador `claude-sonnet-5`: 121 com a versão 4 do prompt e 19 com a versão 5; cada arquivo registra a sua. Novas gerações usam Claude Sonnet 5.5 (`claude-sonnet-5-5`) e a versão 5, sem instruções sobre imagens.
-
 ## Como executar
 
 Requer Python 3.12+ e Docker.
