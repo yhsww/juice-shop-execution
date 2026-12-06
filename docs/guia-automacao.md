@@ -207,7 +207,7 @@ ANTHROPIC_API_KEY=SUA_CHAVE_AQUI
 CLAUDE_LLM_MODEL=claude-sonnet-5-5
 ```
 
-Modelo atual: **Claude Sonnet 5.5** (`claude-sonnet-5-5`). Os 140 textos já entregues foram gerados antes, com o identificador `claude-sonnet-5`. **Nenhuma LLM recebe imagens**, seja qual for o provedor, para reduzir custo; as capturas de tela servem à revisão humana.
+Modelo atual: **Claude Sonnet 5.5** (`claude-sonnet-5-5`). Os 140 textos já entregues foram gerados antes, com o identificador `claude-sonnet-5`. **Nenhuma LLM recebe imagens**, seja qual for o provedor, para reduzir custo; as capturas de tela servem à revisão humana. Desde a versão 6 do prompt, o modelo é informado de que elas não lhe são repassadas.
 
 **Nunca versione `.env`, chaves de API, tokens ou credenciais reais.**
 

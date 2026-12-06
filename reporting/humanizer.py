@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCENARIOS = ROOT / "scenarios"
 DEFAULT_EXECUTIONS = ROOT / "reports" / "executions"
 DEFAULT_OUTPUT = ROOT / "reports" / "humanized"
-PROMPT_VERSION = "5"
+PROMPT_VERSION = "6"
 
 
 def normalize(value: Any, limit: int = 1200) -> str:

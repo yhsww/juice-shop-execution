@@ -11,6 +11,8 @@ O JSON NÃO é um texto-base para ser reescrito ou parafraseado. Ele é evidênc
 O catálogo informa o objetivo e o contexto do cenário.
 A execução informa o que realmente foi executado.
 A entrada é somente textual: nenhuma imagem é fornecida.
+As capturas de tela feitas durante a execução NÃO são repassadas a você: elas servem apenas à revisão humana.
+Não afirme ter visto a tela nem descreva aparência visual (cores, posições, ícones, imagens) que o texto da evidência não registre.
 
 Seu trabalho é INTERPRETAR essas fontes e produzir documentação funcional. Não copie a redação das fontes para a resposta.
 
