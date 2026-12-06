@@ -23,7 +23,18 @@ Cada cenário é executado na interface real. A execução decide se passou ou f
 
 Execuções de 28/11 e 05/12/2026, no Juice Shop v20.3.0: **140 de 140 cenários aprovados**, com 759 passos e 5.008 requisições de API registradas.
 
-A aprovação mostra que o comportamento descrito no catálogo é reproduzível. Ela não substitui a validação humana de que o comportamento corresponde a um requisito correto.
+A aprovação mostra que o critério programado foi atendido. Ela não substitui a validação humana de que o comportamento corresponde a um requisito correto.
+
+### Escopo do resultado
+
+- Uma auditoria não exaustiva identificou 14 aprovações que não sustentam o nome do cenário. Em oito, a ação não se realiza (CEN-IDT-03, 06, 07, 12, 13, 17 e CEN-PER-01, 04); em seis, a regra não chega a ser testada (CEN-IDT-02, 16, CEN-CAT-21 e CEN-CHK-23, 24, 38).
+- Em CEN-CHK-05, 06, 07, 15, 25, 34, 35 e 36, o valor a pagar aparece como `NaN` por uma falha de preparação da automação, não da loja.
+- Das 5.008 requisições, 429 ocorreram durante os passos e 4.579 durante a preparação dos cenários.
+- O CEN-CAT-17 (placar de desafios) é mantido apenas como registro de navegação.
+
+### Reprodução
+
+Em um clone novo, em 05/12/2026, 138 dos 140 cenários passaram na execução completa. CEN-ADM-02 e 03 falharam no login do administrador e passaram ao serem repetidos. Se um cenário falhar, repita-o com `--scenario`. Em computadores mais lentos, o CEN-CAT-17 pode exceder o tempo: aumente `JUICE_SHOP_ACTION_TIMEOUT_MS` no `.env`.
 
 ## Como funciona
 
