@@ -1,4 +1,4 @@
-# Juice Shop Execution
+# Juice Shop Scenario Runner
 
 [![Testes](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml/badge.svg)](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml)
 
