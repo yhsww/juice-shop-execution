@@ -10,17 +10,17 @@ from config.settings import settings
 
 
 def _normalize_text(value: object) -> str:
-    """Normalize visible UI text for precondition checks."""
+    """Normaliza o texto visível da interface para as verificações de pré-condição."""
     return " ".join(str(value or "").split()).strip()
 
 
 def scenario_email(scenario: dict) -> str:
-    """Return an email unique to this scenario execution.
+    """Devolve um e-mail único para esta execução do cenário.
 
-    The runtime fixture is intentionally scoped to the scenario object, so
-    one scenario never reuses the account created by another scenario or by a
-    previous execution. This keeps authentication-dependent tests isolated
-    without hard-coding scenario-specific behavior.
+    O dado de execução é de propósito restrito ao objeto do cenário, de modo que um
+    cenário nunca reaproveita a conta criada por outro cenário ou por uma execução
+    anterior. Isso mantém isolados os testes que dependem de autenticação, sem embutir
+    comportamento específico de cenário.
     """
     runtime = scenario.setdefault("_runtime_data", {})
     return runtime.setdefault(
@@ -34,7 +34,7 @@ def scenario_password(scenario: dict) -> str:
 
 
 def _auth_mode(scenario: dict) -> str:
-    """Explicit access state: 'none', 'customer', 'admin' or '' (legacy heuristic)."""
+    """Estado de acesso explícito: 'none', 'customer', 'admin' ou '' (heurística legada)."""
     return str(scenario.get("auth", "")).strip().casefold()
 
 
@@ -94,18 +94,18 @@ async def _register_user(page, email: str, password: str) -> bool:
 
 
 async def _login(page, email: str, password: str) -> bool:
-    """
-    Authenticate through the real Juice Shop login flow.
+    """Autentica pelo fluxo real de login do Juice Shop.
 
-    Authentication is validated from the login response/session state, not by
-    navigating to a particular profile page or requiring a profile locator.
-    This keeps the precondition independent from page-specific UI changes.
+    A autenticação é validada pela resposta do login e pelo estado da sessão, e não por
+    navegar até uma página de perfil específica nem por exigir um locator de perfil.
+    Isso mantém a pré-condição independente de mudanças de interface em páginas
+    específicas.
 
-    The Juice Shop is an Angular SPA backed by REST endpoints. The documented
-    login flow uses /#/login and the backend exposes /rest/user/login and
-    /rest/user/whoami. The latter is useful as a protected-session signal, but
-    the login response itself is the primary success criterion here because
-    the browser application's Authorization state is managed by the frontend.
+    O Juice Shop é uma SPA em Angular apoiada por endpoints REST. O fluxo de login
+    documentado usa /#/login e o backend expõe /rest/user/login e /rest/user/whoami. O
+    último é útil como sinal de sessão protegida, mas a própria resposta do login é o
+    critério principal de sucesso aqui, porque o estado de Authorization da aplicação no
+    navegador é gerenciado pelo frontend.
     """
     try:
         await page.goto(
@@ -131,8 +131,9 @@ async def _login(page, email: str, password: str) -> bool:
         await fill(email_field, email)
         await fill(password_field, password)
 
-        # The login request is the authoritative UI->backend authentication
-        # boundary. Do not infer authentication merely from a URL transition.
+        # A requisição de login é a fronteira autoritativa de autenticação entre a
+        # interface e o backend. Não se deve inferir autenticação apenas por uma mudança
+        # de URL.
         try:
             async with page.expect_response(
                 lambda response: (
@@ -153,9 +154,10 @@ async def _login(page, email: str, password: str) -> bool:
             except Exception:
                 payload = {}
 
-            # Current Juice Shop login responses contain authentication/token
-            # information. Accept either the current nested representation or
-            # a flat token field so the precondition remains version-tolerant.
+            # As respostas atuais de login do Juice Shop trazem informações de
+            # autenticação e token. Aceita tanto a representação aninhada atual quanto
+            # um campo de token simples, para que a pré-condição tolere versões
+            # diferentes.
             authentication = (
                 payload.get("authentication")
                 if isinstance(payload, dict)
@@ -173,10 +175,10 @@ async def _login(page, email: str, password: str) -> bool:
                 return False
 
         except Exception:
-            # If the response observer missed the request because the local
-            # browser/application completed it before the observer attached,
-            # do not silently declare authentication successful. Give the SPA
-            # a short settle period and verify its authenticated state instead.
+            # Se o observador de respostas perdeu a requisição porque o navegador ou a
+            # aplicação local a concluiu antes de ele ser anexado, não se declara a
+            # autenticação como bem-sucedida em silêncio. Dá à SPA um curto período de
+            # estabilização e verifica o estado autenticado dela.
             await page.wait_for_timeout(250)
 
             if "/#/login" in page.url:
@@ -195,16 +197,15 @@ async def _login(page, email: str, password: str) -> bool:
             if not token:
                 return False
 
-        # Give Angular a chance to finish updating the authenticated session.
+        # Dá ao Angular a chance de terminar de atualizar a sessão autenticada.
         await page.wait_for_timeout(150)
 
-        # /rest/user/whoami is an authenticated Juice Shop endpoint and is a
-        # useful secondary consistency check. We intentionally do not require
-        # its response to be parsed through page.request because the Angular
-        # application may add its Authorization header through an interceptor.
-        #
-        # Instead, verify that the browser has the token that the frontend
-        # stores after a successful login.
+        # /rest/user/whoami é um endpoint autenticado do Juice Shop e serve como
+        # verificação secundária de consistência. De propósito, não se exige que a
+        # resposta dele seja lida por page.request, porque a aplicação Angular pode
+        # adicionar o cabeçalho Authorization por meio de um interceptor. Em vez disso,
+        # verifica-se se o navegador tem o token que o frontend guarda após um login
+        # bem-sucedido.
         browser_token = await page.evaluate(
             """() => {
                 try {
@@ -219,11 +220,10 @@ async def _login(page, email: str, password: str) -> bool:
         if not session_token:
             return False
 
-        # The Angular SPA authenticates with the bearer token, while the
-        # legacy /profile route authenticates through req.cookies.token.
-        # Bridge the two representations generically after every successful
-        # login so profile-dependent scenarios do not rely on a particular
-        # navigation timing.
+        # A SPA em Angular autentica com o bearer token, enquanto a rota legada /profile
+        # autentica por req.cookies.token. Faz a ponte entre as duas representações de
+        # forma genérica após todo login bem-sucedido, para que os cenários que dependem
+        # do perfil não fiquem presos a um momento específico da navegação.
         try:
             await page.context.add_cookies([{
                 "name": "token",
@@ -234,11 +234,11 @@ async def _login(page, email: str, password: str) -> bool:
         except Exception:
             pass
 
-        # Warm the protected API using the same token. In Juice Shop versions
-        # that maintain an in-memory authenticated-token registry, this gives
-        # the server a chance to synchronize the JWT before a legacy route is
-        # requested. Authentication remains successful if the endpoint itself
-        # is temporarily unavailable.
+        # Aquece a API protegida com o mesmo token. Nas versões do Juice Shop que mantêm
+        # um registro de tokens autenticados em memória, isso dá ao servidor a chance de
+        # sincronizar o JWT antes de uma rota legada ser requisitada. A autenticação
+        # continua bem-sucedida se o próprio endpoint estiver temporariamente
+        # indisponível.
         for _ in range(8):
             try:
                 response = await page.request.get(
@@ -269,11 +269,13 @@ async def ensure_user(page, email: str, password: str) -> bool:
 
 
 async def _clear_session(page) -> None:
-    """Drop any session left by a previous scenario (single shared browser context)."""
+    """Descarta qualquer sessão deixada por um cenário anterior (contexto de navegador
+    compartilhado e único).
+    """
     await page.context.clear_cookies()
-    # Clearing cookies also brings back the welcome banner and the cookie
-    # notice, which cover the login/register forms. Keep the UI in the same
-    # dismissed, English state the rest of the suite runs with.
+    # Limpar os cookies também traz de volta o banner de boas-vindas e o aviso de
+    # cookies, que cobrem os formulários de login e cadastro. Mantém a interface no
+    # mesmo estado, com tudo dispensado e em inglês, em que o restante da suíte executa.
     await page.context.add_cookies([
         {"name": name, "value": value, "url": settings.base_url}
         for name, value in (
@@ -295,7 +297,7 @@ async def ensure_authentication(page, scenario: dict) -> bool:
     if not needs_authentication(scenario):
         return True
     if mode == "customer":
-        # Guarantees a non-admin session even inside the ADM domain.
+        # Garante uma sessão sem perfil de administrador, mesmo dentro do domínio ADM.
         await _clear_session(page)
 
     if mode == "admin" or (
@@ -340,7 +342,9 @@ async def ensure_base_user(page) -> bool:
 
 
 async def _ensure_card_via_api(page) -> bool:
-    """Ensure a reusable test card exists without exercising the card-creation UI."""
+    """Garante que exista um cartão de teste reutilizável, sem exercitar a interface de
+    cadastro de cartão.
+    """
     headers = await _auth_headers(page)
     payload = {
         "fullName": "Cliente Teste",
@@ -422,13 +426,13 @@ async def _ensure_address_via_api(
     page,
     required_street: str | None = None,
 ) -> bool:
-    """Ensure one persisted address exists for the authenticated fixture user.
+    """Garante que exista um endereço persistido para o usuário de teste autenticado.
 
-    The checkout UI reads addresses from GET /api/Addresss. The official
-    Juice Shop API creates an address with POST /api/Addresss and returns the
-    created record with HTTP 201. Therefore this fixture only reports success
-    after verifying that exact persisted record can be read back by the same
-    authenticated browser session.
+    A interface de checkout lê os endereços de GET /api/Addresss. A API oficial do Juice
+    Shop cria um endereço com POST /api/Addresss e devolve o registro criado com HTTP
+    201. Por isso esta preparação só informa sucesso depois de verificar que esse mesmo
+    registro persistido pode ser lido de volta pela mesma sessão autenticada do
+    navegador.
     """
     headers = await _auth_headers(page)
     street = str(required_street or "Rua Teste, 100").strip()
@@ -488,9 +492,9 @@ async def _ensure_address_via_api(
                 };
 
                 try {
-                    // Reuse an already persisted address. The checkout
-                    // precondition is satisfied by existence of at least one
-                    // address owned by the authenticated user.
+                    // Reaproveita um endereço já persistido. A pré-condição do checkout
+                    // é satisfeita pela existência de pelo menos um endereço
+                    // pertencente ao usuário autenticado.
                     const existing = await readAddresses();
                     if (existing.ok && existing.addresses.length > 0) {
                         const normalizedStreet = String(payload.streetAddress || "")
@@ -527,9 +531,9 @@ async def _ensure_address_via_api(
                         postBody = await postResponse.json();
                     } catch (_) {}
 
-                    // Juice Shop's address API creates the record with 201.
-                    // A generic 2xx response is not sufficient evidence that
-                    // the address is available to the checkout component.
+                    // A API de endereços do Juice Shop cria o registro com 201. Uma
+                    // resposta 2xx genérica não é evidência suficiente de que o
+                    // endereço está disponível para o componente de checkout.
                     if (postResponse.status !== 201) {
                         return {
                             ok: false,
@@ -610,25 +614,26 @@ async def _add_address_if_needed(
     page,
     required_street: str | None = None,
 ) -> bool:
-    """Ensure a persisted address exists for the current authenticated user.
+    """Garante que exista um endereço persistido para o usuário autenticado atual.
 
-    This helper prepares the DATA precondition only. It deliberately does not
-    require the checkout radio/table to be rendered here, because scenarios
-    such as CHK-03 test the address-selection UI themselves. Requiring a radio
-    during fixture provisioning made the precondition depend on a particular
-    Angular checkout rendering state and could leave the SPA on /#/address/create.
+    Este auxiliar prepara apenas a pré-condição de DADOS. De propósito, não exige que o
+    radio ou a tabela do checkout estejam renderizados aqui, porque cenários como o
+    CHK-03 testam eles mesmos a interface de seleção de endereço. Exigir um radio
+    durante a preparação fazia a pré-condição depender de um estado específico de
+    renderização do checkout em Angular e podia deixar a SPA em /#/address/create.
     """
-    # 1) Prefer the authenticated REST API. A persisted address is the actual
-    # precondition; rendering/selection is handled later by ensure_address().
+    # 1) Prefere a API REST autenticada. Um endereço persistido é a pré-condição de
+    # fato; a renderização e a seleção são tratadas depois por ensure_address().
     street = str(required_street or "Rua Teste, 100").strip()
 
     if await _ensure_address_via_api(page, required_street=street):
         return True
 
-    # 2) UI fallback for environments where the REST fixture is unavailable.
-    # The current Juice Shop address form uses Angular Signal Forms and the
-    # submit control is #submitButton. Do not infer success from a route change:
-    # verify that the authenticated API can read the saved address afterwards.
+    # 2) Alternativa pela interface, para ambientes em que a preparação por REST não
+    # está disponível. O formulário de endereço atual do Juice Shop usa Signal Forms do
+    # Angular e o controle de envio é #submitButton. Não se infere sucesso por uma
+    # mudança de rota: depois, verifica-se que a API autenticada consegue ler o endereço
+    # salvo.
     await page.goto(
         f"{settings.base_url}/#/address/select",
         wait_until="domcontentloaded",
@@ -689,17 +694,17 @@ async def _add_address_if_needed(
     if not clicked:
         return False
 
-    # Signal Forms submit asynchronously through AddressService.save(). Give
-    # the SPA time to finish the request, then verify persistence directly.
+    # Os Signal Forms enviam de forma assíncrona por AddressService.save(). Dá à SPA
+    # tempo para concluir a requisição e depois verifica a persistência diretamente.
     deadline = __import__("time").monotonic() + settings.action_timeout_ms / 1000
     while __import__("time").monotonic() < deadline:
         if await _ensure_address_via_api(page, required_street=street):
-            # The Signal Forms save uses Location.back(), but browser history
-            # can leave the SPA on /#/address/create when the fallback was
-            # entered from a redirected checkout state. The fixture contract is
-            # only "address persisted"; return explicitly to the checkout
-            # selection route so the scenario starts from a deterministic UI
-            # state without depending on history behavior.
+            # O salvamento dos Signal Forms usa Location.back(), mas o histórico do
+            # navegador pode deixar a SPA em /#/address/create quando a alternativa foi
+            # acionada a partir de um estado de checkout redirecionado. O contrato da
+            # preparação é apenas "endereço persistido"; volta explicitamente à rota de
+            # seleção do checkout, para que o cenário comece de um estado determinístico
+            # da interface, sem depender do comportamento do histórico.
             await page.goto(
                 f"{settings.base_url}/#/address/select",
                 wait_until="domcontentloaded",
@@ -710,27 +715,26 @@ async def _add_address_if_needed(
     return False
 
 async def ensure_basket(page) -> bool:
-    """Ensure the authenticated fixture has at least one basket item.
+    """Garante que o usuário de teste autenticado tenha pelo menos um item na cesta.
 
-    The fixture is idempotent: if the basket already contains an item, it
-    reuses the current state instead of adding another product on every
-    precondition pass.
+    A preparação é idempotente: se a cesta já tem um item, reaproveita o estado atual em
+    vez de adicionar outro produto a cada passagem da pré-condição.
     """
     try:
         await page.goto(
             f"{settings.base_url}/#/basket",
             wait_until="domcontentloaded",
         )
-        # The basket is fetched asynchronously; wait for its total before
-        # deciding it is empty, otherwise a still-loading basket looks empty.
+        # A cesta é carregada de forma assíncrona; espera o total dela antes de decidir
+        # que está vazia, senão uma cesta ainda em carregamento parece vazia.
         try:
             await page.get_by_text("Total Price").first.wait_for(timeout=5000)
             await page.wait_for_timeout(500)
         except Exception:
             pass
-        # Only data rows count. "[role='row']" also matches the table header
-        # ("Product / Quantity / Price"), which made an empty basket look
-        # filled; a real item row always shows a price in "¤".
+        # Só contam as linhas de dados. "[role='row']" também casa com o cabeçalho da
+        # tabela ("Product / Quantity / Price"), o que fazia uma cesta vazia parecer
+        # preenchida; uma linha de item real sempre mostra um preço em "¤".
         existing_item = page.locator("mat-row, .mat-mdc-row")
         if await existing_item.count():
             for index in range(await existing_item.count()):
@@ -755,13 +759,13 @@ async def ensure_basket(page) -> bool:
 
 
 async def _wait_for_address_option(page, timeout_ms: int | None = None):
-    """Wait until the checkout address table exposes a selectable radio."""
+    """Espera até que a tabela de endereços do checkout exponha um radio selecionável."""
     timeout = timeout_ms or settings.action_timeout_ms
     deadline = __import__("time").monotonic() + timeout / 1000
     while __import__("time").monotonic() < deadline:
-        # The real address radio has no accessible name. Its identity is the
-        # address row, so resolve the first visible radio in the checkout table
-        # instead of inventing a name from the column header.
+        # O radio real do endereço não tem nome acessível. A identidade dele é a linha
+        # do endereço, então resolve o primeiro radio visível da tabela do checkout em
+        # vez de inventar um nome a partir do cabeçalho da coluna.
         radios = page.locator(
             "table mat-radio-button, table [role='radio'], "
             "mat-table mat-radio-button, mat-table [role='radio']"
@@ -777,12 +781,12 @@ async def _wait_for_address_option(page, timeout_ms: int | None = None):
     return None
 
 async def _restore_address_selection_ui(page) -> bool:
-    """Recover a missing checkout address option without selecting it.
+    """Recupera uma opção de endereço ausente no checkout, sem selecioná-la.
 
-    The API fixture guarantees persistence, but the checkout component can
-    still be rendered before Angular refreshes its address collection. When
-    that happens, reload the real selector route and wait for the UI state
-    instead of assuming that API success means the page is ready.
+    A preparação pela API garante a persistência, mas o componente de checkout ainda
+    pode ser renderizado antes de o Angular atualizar a coleção de endereços. Quando
+    isso acontece, recarrega a rota real do seletor e espera o estado da interface, em
+    vez de supor que o sucesso da API significa que a página está pronta.
     """
     for _ in range(2):
         await page.goto(
@@ -811,28 +815,28 @@ async def ensure_address(
     ):
         return False
 
-    # A persisted address is not enough for checkout automation: the Angular
-    # address selector must also be able to render it. This verification is
-    # deliberately independent from scenario IDs and from the action under
-    # test. If the selector is still empty, refresh the selector route rather
-    # than letting Checkout redirect later to /#/address/create.
+    # Um endereço persistido não basta para a automação do checkout: o seletor de
+    # endereços do Angular também precisa conseguir renderizá-lo. Esta verificação é de
+    # propósito independente dos IDs de cenário e da ação sob teste. Se o seletor ainda
+    # estiver vazio, atualiza a rota do seletor, em vez de deixar o Checkout
+    # redirecionar depois para /#/address/create.
     if not await _restore_address_selection_ui(page):
         return False
 
     if not select:
         return True
 
-    # Angular stores the selected address id in component state and enables
-    # Continue only after that state changes. Prefer the real radio, then
-    # use its table row as the generic interaction fallback.
+    # O Angular guarda o ID do endereço selecionado no estado do componente e só
+    # habilita o Continue depois que esse estado muda. Prefere o radio real e usa a
+    # linha da tabela como alternativa genérica de interação.
     radio = await _wait_for_address_option(page)
     if radio is None:
         return False
 
-    # Juice Shop binds the authoritative checkout selection handler to
-    # the table row. Clicking the radio also bubbles into that row and can
-    # toggle the SelectionModel twice, so fixture selection uses the row when
-    # one is available.
+    # O Juice Shop liga o tratador autoritativo de seleção do checkout à linha da
+    # tabela. Clicar no radio também sobe até essa linha e pode alternar o
+    # SelectionModel duas vezes, então a seleção da preparação usa a linha quando há uma
+    # disponível.
     row = radio.locator(
         "xpath=ancestor::*[self::mat-row or self::tr or @role='row'][1]"
     )
@@ -858,9 +862,9 @@ async def ensure_address(
     if continue_button is None:
         return False
 
-    # No row fallback here. If Continue is still disabled, the selection
-    # did not reach the component state and reporting the precondition as
-    # unavailable is safer than toggling the selection back off.
+    # Sem alternativa pela linha aqui. Se o Continue continua desabilitado, a seleção
+    # não chegou ao estado do componente, e informar a pré-condição como indisponível é
+    # mais seguro do que alternar a seleção de volta para desmarcada.
     continue_button = await resolve(
         page,
         {"role": "button", "name": "Continue", "exact": False},
@@ -910,9 +914,9 @@ async def ensure_delivery(
     if delivery is None:
         return False
 
-    # DeliveryMethodComponent attaches selection to the table row. Use
-    # the row as the primary interaction target so the SelectionModel is
-    # toggled exactly once and deliveryMethodId is updated by the same event.
+    # O DeliveryMethodComponent liga a seleção à linha da tabela. Usa a linha como alvo
+    # principal da interação, para que o SelectionModel seja alternado exatamente uma
+    # vez e o deliveryMethodId seja atualizado pelo mesmo evento.
     row = delivery.locator(
         "xpath=ancestor::*[self::mat-row or self::tr or @role='row'][1]"
     )
@@ -938,9 +942,9 @@ async def ensure_delivery(
     if continue_button is None:
         return False
 
-    # Angular Material can render the radio host before its selection state
-    # reaches the checkout component. Re-click its row only when Continue
-    # remains disabled; this is a generic state-recovery mechanism.
+    # O Angular Material pode renderizar o host do radio antes de o estado de seleção
+    # dele chegar ao componente de checkout. Clica de novo na linha apenas quando o
+    # Continue continua desabilitado; é um mecanismo genérico de recuperação de estado.
     try:
         if not await continue_button.is_enabled():
             row = delivery.locator(
@@ -977,10 +981,11 @@ async def ensure_card(page) -> bool:
     if "/#/payment/shop" not in page.url:
         return False
 
-    # Prefer an idempotent API fixture for the precondition. This is setup
-    # infrastructure, not the behavior under test, and avoids coupling every
-    # payment scenario to the card-entry UI. If the API fixture is unavailable,
-    # retain the UI path as a generic fallback.
+    # Prefere uma preparação idempotente pela API para a pré-condição. Isso é
+    # infraestrutura de preparação, e não o comportamento sob teste, e evita acoplar
+    # todo cenário de pagamento à interface de cadastro de cartão. Se a preparação pela
+    # API não estiver disponível, mantém o caminho pela interface como alternativa
+    # genérica.
     if await _ensure_card_via_api(page):
         try:
             await page.reload(wait_until="domcontentloaded", timeout=settings.navigation_timeout_ms)
@@ -1057,7 +1062,7 @@ async def ensure_payment(page) -> bool:
 
 
 async def ensure_order_summary(page) -> bool:
-    """Prepare the order-summary state without depending on stale checkout history."""
+    """Prepara o estado do resumo do pedido sem depender de histórico de checkout obsoleto."""
     if "/#/order-summary" in page.url:
         return True
 
@@ -1111,10 +1116,10 @@ async def ensure_order_summary(page) -> bool:
     return False
 
 async def ensure_completed_order(page) -> bool:
-    """Prepare a completed-order fixture deterministically.
+    """Prepara de forma determinística uma pré-condição de pedido concluído.
 
-    The scenario observes an existing completed order; it should not spend
-    the scenario budget reconstructing the whole checkout UI.
+    O cenário observa um pedido concluído já existente; ele não deve gastar o orçamento
+    do cenário reconstruindo toda a interface de checkout.
     """
     if not await ensure_basket(page):
         return False
@@ -1179,7 +1184,7 @@ async def ensure_completed_order(page) -> bool:
 
 
 def _required_street_from_precondition(precondition: str) -> str | None:
-    """Extract a required street only when the scenario explicitly declares it."""
+    """Extrai uma rua obrigatória apenas quando o cenário a declara explicitamente."""
     import re
 
     match = re.search(
@@ -1194,11 +1199,11 @@ def _required_street_from_precondition(precondition: str) -> str | None:
 
 
 async def prepare_precondition(page, scenario: dict) -> tuple[bool, str]:
-    """
-    Prepare only the state explicitly required by the scenario precondition.
+    """Prepara apenas o estado exigido explicitamente pela pré-condição do cenário.
 
-    The rules are metadata-driven (domain + precondition text), so no scenario
-    ID is used as a locator or as a special execution branch.
+    As regras são guiadas por metadados (domínio e texto da pré-condição), de modo que
+    nenhum ID de cenário é usado como localizador nem como ramificação especial da
+    execução.
     """
     if not await ensure_authentication(page, scenario):
         return False, "Pré-condição de autenticação não pôde ser preparada."
@@ -1220,10 +1225,10 @@ async def prepare_precondition(page, scenario: dict) -> tuple[bool, str]:
             return False, "Pré-condição de carrinho não pôde ser preparada."
 
     if domain == "CHK":
-        # Checkout preconditions describe the minimum state needed to reach
-        # the scenario. They must not execute the behavior under test.
-        # In particular, a scenario about adding/selecting a card must not
-        # silently create/select a card before its own actions run.
+        # As pré-condições de checkout descrevem o estado mínimo necessário para chegar
+        # ao cenário. Elas não podem executar o comportamento sob teste. Em especial, um
+        # cenário sobre adicionar ou selecionar um cartão não deve criar nem selecionar
+        # um cartão em silêncio antes de suas próprias ações rodarem.
         if "carrinho" in precondition or "produto no carrinho" in precondition:
             if not await ensure_basket(page):
                 return False, "Pré-condição de carrinho não pôde ser preparada."
@@ -1273,14 +1278,14 @@ async def prepare_precondition(page, scenario: dict) -> tuple[bool, str]:
             ):
                 return False, "Pré-condição de entrega/pagamento não pôde ser preparada."
 
-        # Only scenarios that explicitly require an existing card should
-        # prepare the payment method. This preserves the intended behavior
-        # of CHK-07 (add card) and CHK-25 (payment without selection).
-        # Accept the natural-language variants used by the scenario
-        # catalog when the precondition explicitly requires a persisted test
-        # card. The fixture must prepare the card before the scenario's own
-        # payment-selection action; otherwise the payment page legitimately
-        # exposes no selectable card.
+        # Somente os cenários que exigem explicitamente um cartão existente devem
+        # preparar a forma de pagamento. Isso preserva o comportamento pretendido do
+        # CHK-07 (adicionar cartão) e do CHK-25 (pagamento sem seleção). Aceita as
+        # variantes em linguagem natural usadas pelo catálogo de cenários quando a
+        # pré-condição exige explicitamente um cartão de teste persistido. A preparação
+        # deve deixar o cartão pronto antes da ação de seleção de pagamento do próprio
+        # cenário; caso contrário, a página de pagamento legitimamente não expõe nenhum
+        # cartão selecionável.
         requires_test_card = (
             "cartão" in precondition
             and "cadastrad" in precondition

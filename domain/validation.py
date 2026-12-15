@@ -10,17 +10,17 @@ def validate(
     expected: dict,
     evidence: list[dict] | None = None,
 ) -> tuple[bool, str]:
-    """Validate declared expectations against the complete observable evidence.
+    """Valida as expectativas declaradas contra toda a evidência observável.
 
-    A UI requirement may be satisfied by transient feedback that is no longer
-    present in the final DOM (for example a snackbar such as "Invalid coupon").
-    The final UI state remains the authoritative source for final-state
-    expectations, while successful step observations provide additional
-    evidence for transient text.
+    Um requisito de interface pode ser satisfeito por um retorno transitório que já não
+    está no DOM final (por exemplo, um snackbar como "Invalid coupon"). O estado final
+    da interface continua sendo a fonte de verdade para as expectativas de estado final,
+    e as observações dos passos bem-sucedidos acrescentam evidência para o texto
+    transitório.
 
-    Automation errors are deliberately excluded from the evidence corpus so
-    an assertion cannot pass merely because a failed interaction happened to
-    mention the expected phrase.
+    Erros de automação ficam de fora do conjunto de evidências de propósito, para que
+    uma asserção não passe apenas porque uma interação que falhou mencionou a frase
+    esperada.
     """
     checks: list[tuple[bool, str]] = []
 
@@ -29,10 +29,10 @@ def validate(
         if item.get("success") is not False
     ]
 
-    # Keep both the final DOM and the state captured immediately after each
-    # action. This is important for transient Angular/Material feedback such
-    # as snackbars, confirmation text, and controls that disappear after a
-    # subsequent render. The stable final state alone is not sufficient.
+    # Mantém o DOM final e o estado capturado logo após cada ação. Isso é importante
+    # para o retorno transitório do Angular/Material, como snackbars, textos de
+    # confirmação e controles que somem após uma nova renderização. O estado final
+    # estável, sozinho, não basta.
     evidence_text: list[str] = []
     for item in successful_evidence:
         evidence_text.extend([
@@ -63,13 +63,13 @@ def validate(
         expected_status = str(expected["status"]).casefold()
         status_marker = f"status={expected_status}"
 
-        # Semantic states such as Juice Shop's delivery status are represented
-        # by UI controls/icons rather than literal visible text. Prefer the
-        # final state, but also accept the same semantic marker captured by a
-        # successful interaction snapshot. This is still black-box evidence:
-        # it never derives the result from the scenario id or from application
-        # internals, and it prevents a late observer snapshot from erasing a
-        # state that was visibly present during the successful flow.
+        # Estados semânticos, como o status de entrega do Juice Shop, são representados
+        # por controles e ícones da interface, e não por texto visível literal.
+        # Prefere-se o estado final, mas também se aceita o mesmo marcador semântico
+        # capturado por um instantâneo de uma interação bem-sucedida. Continua sendo
+        # evidência de caixa-preta: nunca deriva o resultado do ID do cenário nem de
+        # detalhes internos da aplicação, e evita que um instantâneo tardio do
+        # observador apague um estado que estava visível durante o fluxo bem-sucedido.
         status_controls = [str(control) for control in state.controls]
         for item in successful_evidence:
             status_controls.extend(
@@ -77,11 +77,11 @@ def validate(
             )
         ok = any(status_marker in control.casefold() for control in status_controls)
 
-        # Some Juice Shop views render the same semantic state as human-readable
-        # text (for example "In Transit") without exposing the icon/control in
-        # the final snapshot. Successful step evidence is already part of the
-        # observable black-box corpus, so map the known delivery vocabulary to
-        # its semantic status as a fallback.
+        # Algumas telas do Juice Shop mostram o mesmo estado semântico como texto
+        # legível (por exemplo, "In Transit") sem expor o ícone ou controle no
+        # instantâneo final. A evidência dos passos bem-sucedidos já faz parte do
+        # conjunto observável de caixa-preta, então o vocabulário de entrega conhecido é
+        # mapeado para o status semântico como alternativa.
         if not ok:
             status_text_patterns = {
                 "new": (r"\border\s+placed\b", r"\bnew\b"),
@@ -99,18 +99,18 @@ def validate(
         checks.append((ok, f"status semântico = '{expected['status']}'"))
 
     for phrase in expected.get("text_not_contains", []):
-        # Negative expectations describe the final application state, not
-        # transient toast/snackbar overlays. The observer keeps those messages
-        # separately, so remove their exact visible text before evaluating
-        # absence. This prevents a successful basket-clear assertion from
-        # failing because an old "Placed Apple Juice..." notification is still
-        # rendered by the global notification layer.
+        # Expectativas negativas descrevem o estado final da aplicação, e não as
+        # sobreposições transitórias de toast/snackbar. O observador guarda essas
+        # mensagens à parte, então o texto exato delas é removido antes de avaliar a
+        # ausência. Isso evita que uma asserção de cesta esvaziada falhe porque uma
+        # notificação antiga "Placed Apple Juice..." ainda está sendo exibida pela
+        # camada global de notificações.
         application_text = state.visible_text
         for message in state.messages:
             if message:
-                # Compare normalized whitespace as well as the raw string.
-                # Angular/CDK can normalize the same snackbar differently in
-                # body.inner_text() and in the message container.
+                # Compara também com os espaços normalizados, além da string original. O
+                # Angular/CDK pode normalizar o mesmo snackbar de forma diferente em
+                # body.inner_text() e no contêiner da mensagem.
                 normalized_message = " ".join(str(message).split())
                 normalized_application = " ".join(application_text.split())
                 if normalized_message:
@@ -120,9 +120,9 @@ def validate(
                     )
                 application_text = normalized_application
 
-        # Juice Shop can briefly leave a basket confirmation snackbar in the
-        # rendered document even after the basket itself is empty. It is
-        # feedback from the preceding action, not an item in the basket.
+        # O Juice Shop pode deixar por um instante um snackbar de confirmação da cesta
+        # no documento renderizado, mesmo depois de a cesta estar vazia. É retorno da
+        # ação anterior, e não um item da cesta.
         application_text = re.sub(
             r"\bplaced\s+.+?\s+into\s+basket\.?(?:\s+x)?",
             " ",

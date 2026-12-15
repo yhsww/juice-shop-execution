@@ -1,5 +1,5 @@
 """Gera o catálogo de cenários complementares (alternativos) no formato do repositório
-juice-shop-execution e as fichas em Markdown no template da Etapa 1 (AMBOLS)."""
+juice-shop-scenario-runner e as fichas em Markdown no template da Etapa 1 (AMBOLS)."""
 import json
 from pathlib import Path
 

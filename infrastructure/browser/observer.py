@@ -36,13 +36,12 @@ CONTROL_SELECTORS = (
 
 
 async def _texts(page: Page, selector: str) -> list[str]:
-    """Read visible text in one DOM round-trip.
+    """Lê o texto visível em uma única ida ao DOM.
 
-    The observer is called before and after every action. Iterating through
-    Playwright locators one node at a time can spend the whole action budget
-    waiting for nodes that Angular is replacing. A single DOM evaluation keeps
-    observation bounded and makes it diagnostic rather than a source of
-    automation failures.
+    O observador é chamado antes e depois de cada ação. Percorrer os locators do
+    Playwright nó a nó pode gastar todo o orçamento da ação esperando por nós que o
+    Angular está substituindo. Uma única avaliação no DOM mantém a observação limitada e
+    a torna apenas diagnóstica, e não uma fonte de falhas de automação.
     """
     try:
         values = await page.locator(selector).evaluate_all(
@@ -65,11 +64,12 @@ async def _texts(page: Page, selector: str) -> list[str]:
 
 
 async def _controls(page: Page) -> tuple[str, ...]:
-    """Capture a compact semantic fingerprint of visible interactive controls.
+    """Captura uma impressão digital semântica e compacta dos controles interativos
+    visíveis.
 
-    Use one DOM evaluation per selector instead of multiple Playwright calls
-    per control. This is critical because observation runs around every
-    interaction and must remain cheaper than the action it is observing.
+    Usa uma avaliação no DOM por seletor, em vez de várias chamadas do Playwright por
+    controle. Isso é crítico porque a observação roda em torno de toda interação e
+    precisa continuar mais barata que a ação observada.
     """
     values: list[str] = []
     for selector in CONTROL_SELECTORS:
@@ -118,10 +118,11 @@ async def _controls(page: Page) -> tuple[str, ...]:
         except Exception:
             continue
 
-    # Capture semantic delivery status when the page exposes the Juice Shop
-    # tracking state through its confirmation icon. The primary selector follows
-    # the component structure; the class-based fallback tolerates harmless DOM
-    # restructuring while remaining a black-box observation of the rendered UI.
+    # Captura o status de entrega semântico quando a página expõe o estado de
+    # rastreamento do Juice Shop pelo ícone de confirmação. O seletor principal segue a
+    # estrutura do componente; a alternativa baseada em classes tolera reestruturações
+    # inofensivas do DOM e continua sendo uma observação de caixa-preta da interface
+    # renderizada.
     status_selectors = (
         ".delivery-status .confirmation",
         ".delivery-status [class*='fa-truck-loading'], "
@@ -156,12 +157,12 @@ async def _controls(page: Page) -> tuple[str, ...]:
             if status:
                 break
 
-        # The current Juice Shop track-result template puts the state on the
-        # rendered confirmation icon itself. Keep a DOM-level fallback that
-        # inspects every visible element inside the delivery-status component,
-        # including nested <span>/<i> pairs and SVG/icon wrappers. This remains
-        # framework-agnostic and does not depend on scenario IDs or literal UI
-        # text.
+        # O template atual de resultado do rastreamento do Juice Shop coloca o estado no
+        # próprio ícone de confirmação renderizado. Mantém uma alternativa no nível do
+        # DOM que inspeciona todo elemento visível dentro do componente de status de
+        # entrega, inclusive pares <span>/<i> aninhados e contêineres de SVG/ícone. Isso
+        # continua independente de framework e não depende de IDs de cenário nem de
+        # texto literal da interface.
         if not status:
             items = await page.locator(
                 ".delivery-status svg, .delivery-status i, " +
@@ -185,10 +186,10 @@ async def _controls(page: Page) -> tuple[str, ...]:
             )
             status.extend(str(item) for item in items)
 
-        # The order-history/track-result pages also render the logistics state
-        # as human-readable text. The icon is not guaranteed to be present in
-        # every Juice Shop build, so derive the semantic state from the
-        # rendered delivery-status text as a black-box fallback.
+        # As páginas de histórico de pedidos e de resultado do rastreamento também
+        # mostram o estado logístico como texto legível. O ícone não está garantido em
+        # todas as versões do Juice Shop, então o estado semântico é derivado do texto
+        # de status de entrega renderizado, como alternativa de caixa-preta.
         if not status:
             try:
                 route = str(page.url).casefold()
@@ -234,19 +235,19 @@ async def _controls(page: Page) -> tuple[str, ...]:
 
 
 async def _read_body_text(page: Page, timeout_ms: int = 500) -> str:
-    """Read the current document without letting a transient navigation crash observation.
+    """Lê o documento atual sem deixar que uma navegação transitória derrube a observação.
 
-    Angular can replace the document/body while Playwright is resolving a
-    locator. The observer is diagnostic infrastructure, so it retries the
-    read instead of treating that transient condition as an automation crash.
+    O Angular pode substituir o document/body enquanto o Playwright resolve um locator.
+    O observador é infraestrutura de diagnóstico, então tenta a leitura de novo em vez
+    de tratar essa condição transitória como falha de automação.
     """
     body = page.locator("body")
     try:
         return (await body.inner_text(timeout=timeout_ms)).strip()
     except Exception:
-        # A DOM-backed locator can lose its document during SPA navigation.
-        # Reading the current document through the page context gives the
-        # observer a second, framework-independent path.
+        # Um locator ligado ao DOM pode perder o documento durante a navegação da SPA.
+        # Ler o documento atual pelo contexto da página dá ao observador um segundo
+        # caminho, independente de framework.
         try:
             value = await page.evaluate(
                 "() => document.body ? document.body.innerText : ''"
@@ -257,7 +258,7 @@ async def _read_body_text(page: Page, timeout_ms: int = 500) -> str:
 
 
 async def _read_page_title(page: Page) -> str:
-    """Read the page title without using an unsupported Playwright timeout argument."""
+    """Lê o título da página sem usar um argumento de timeout que o Playwright não suporta."""
     try:
         return await page.title()
     except Exception:
@@ -274,8 +275,9 @@ async def observe(page: Page) -> UIState:
     for _ in range(4):
         try:
             text = await _read_body_text(page)
-            # An empty body is usually a transient navigation/rendering state.
-            # Give Angular one render turn before accepting it as the snapshot.
+            # Um body vazio costuma ser um estado transitório de navegação ou
+            # renderização. Dá ao Angular um ciclo de renderização antes de aceitá-lo
+            # como instantâneo.
             if text or page.url:
                 break
         except Exception as exc:
@@ -294,9 +296,9 @@ async def observe(page: Page) -> UIState:
     messages: list[str] = []
     for selector in MESSAGE_SELECTORS:
         messages.extend(await _texts(page, selector))
-    # Angular Material/CDK feedback can be mounted in an overlay outside the
-    # page's normal content tree. Keep a small, semantic message corpus instead
-    # of depending on one concrete snackbar implementation.
+    # O retorno do Angular Material/CDK pode ser montado em uma sobreposição fora da
+    # árvore normal de conteúdo da página. Mantém um conjunto pequeno e semântico de
+    # mensagens em vez de depender de uma implementação específica de snackbar.
     messages = list(dict.fromkeys(messages))
     headings = list(dict.fromkeys(await _texts(page, HEADING_SELECTORS)))
     return UIState(
@@ -315,11 +317,12 @@ async def safe_observe(
     fallback: UIState | None = None,
     timeout_ms: int = 1800,
 ) -> UIState:
-    """Best-effort observation boundary used by timeout/error recovery paths.
+    """Limite de observação de melhor esforço, usado nos caminhos de recuperação de timeout
+    e erro.
 
-    Observation must never turn an already-classified action timeout into a
-    process-level crash. When the page is temporarily unavailable, return the
-    last known state so the runner can preserve diagnostic evidence.
+    A observação nunca deve transformar um timeout de ação já classificado em uma queda
+    do processo. Quando a página está temporariamente indisponível, devolve o último
+    estado conhecido para que a execução preserve a evidência de diagnóstico.
     """
     deadline = __import__("time").monotonic() + timeout_ms / 1000
     while __import__("time").monotonic() < deadline:
@@ -333,9 +336,9 @@ async def safe_observe(
     if fallback is not None:
         return fallback
 
-    # No prior snapshot exists (for example, a scenario failed during its
-    # first action). Return an explicitly empty diagnostic snapshot rather than
-    # allowing observation infrastructure to terminate the entire suite.
+    # Não existe instantâneo anterior (por exemplo, o cenário falhou na primeira ação).
+    # Devolve um instantâneo de diagnóstico explicitamente vazio, em vez de deixar que a
+    # infraestrutura de observação encerre a suíte inteira.
     try:
         url = page.url
     except Exception:
@@ -349,7 +352,7 @@ async def safe_observe(
 
 
 async def wait_for_stable_ui(page: Page, initial: UIState | None = None, timeout_ms: int = 1200, sample_interval_ms: int = 120) -> UIState:
-    """Wait until two consecutive UI snapshots are identical."""
+    """Espera até que dois instantâneos consecutivos da interface sejam idênticos."""
     deadline = __import__("time").monotonic() + timeout_ms / 1000
     previous = initial or await observe(page)
     stable_samples = 0

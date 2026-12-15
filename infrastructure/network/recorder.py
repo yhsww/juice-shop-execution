@@ -201,7 +201,7 @@ class NetworkRecorder:
                 entry["_failure"] = raw["_failure"]
             entries.append(entry)
             per_step.setdefault(step, []).append(f'{req["method"]} {req["path"]} -> {res["status"]}')
-        har = {"log": {"version": "1.2", "creator": {"name": "juice-shop-execution", "version": "1"}, "entries": entries}}
+        har = {"log": {"version": "1.2", "creator": {"name": "juice-shop-scenario-runner", "version": "1"}, "entries": entries}}
         return har, per_step
 
     def save(self, path: Path) -> dict[int, list[str]]:

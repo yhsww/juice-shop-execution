@@ -5,7 +5,7 @@ import re
 from playwright.async_api import Locator, Page
 
 
-# Playwright/ARIA roles that are safe to pass to get_by_role().
+# Papéis Playwright/ARIA que podem ser passados a get_by_role() com segurança.
 _VALID_ROLES = {
     "alert", "alertdialog", "application", "article", "banner", "blockquote",
     "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox",
@@ -27,8 +27,9 @@ def _norm(value: str | None) -> str:
 
 
 def _tokens(value: str | None) -> set[str]:
-    # Ignore short English UI articles/prepositions so semantic labels such as
-    # "Add New Address" can resolve controls exposed as "Add a new address".
+    # Ignora artigos e preposições curtos em inglês na interface, para que rótulos
+    # semânticos como "Add New Address" consigam resolver controles expostos como "Add a
+    # new address".
     stop_words = {"a", "an", "the", "to", "of", "for", "in", "on"}
     return {
         token
@@ -49,8 +50,9 @@ def _semantic_text_match(wanted: str | None, actual: str | None) -> bool:
     if wanted_norm in actual_norm or actual_norm in wanted_norm:
         return True
 
-    # Sensitive numeric identifiers are commonly masked by the UI while the
-    # scenario carries the persisted value. Accept a suffix match generically.
+    # Identificadores numéricos sensíveis costumam aparecer mascarados na interface,
+    # enquanto o cenário carrega o valor persistido. Aceita, de forma genérica, a
+    # correspondência pelo sufixo.
     wanted_digits = re.sub(r"\D", "", wanted_norm)
     actual_digits = re.sub(r"\D", "", actual_norm)
     if (
@@ -81,8 +83,8 @@ async def first_visible(candidates: list[Locator]) -> Locator | None:
                 if not await item.is_visible():
                     continue
 
-                # Avoid repeatedly returning the same DOM node when multiple
-                # semantic strategies resolve to it.
+                # Evita devolver repetidamente o mesmo nó do DOM quando várias
+                # estratégias semânticas resolvem para ele.
                 try:
                     key = await item.evaluate(
                         "(el) => el.outerHTML.slice(0, 500)"
@@ -113,25 +115,26 @@ def _safe_role_candidate(
 
     role_normalized = role.lower().strip()
 
-    # Do not call get_by_role() with scenario roles that are not valid ARIA
-    # roles (e.g. "text"). Fall back to visible text below instead.
+    # Não chama get_by_role() com papéis do cenário que não são papéis ARIA válidos (por
+    # exemplo, "text"). Recorre ao texto visível mais abaixo.
     if role_normalized not in _VALID_ROLES:
         return []
 
-    # Prefer an exact accessible-name match even when the scenario allows
-    # fuzzy matching. This prevents targets such as "Back" from resolving to
-    # unrelated controls whose accessible name merely contains that word
-    # (for example the navbar button "Back to homepage").
-    # Exact accessible-name resolution is the highest-confidence semantic
-    # strategy. Do not put a fuzzy role match in this early candidate pool:
-    # Playwright would otherwise select an unrelated control before the
-    # resolver reaches more precise visible-text/attribute fallbacks.
+    # Prefere uma correspondência exata do nome acessível, mesmo quando o cenário
+    # permite correspondência aproximada. Isso evita que alvos como "Back" resolvam para
+    # controles sem relação cujo nome acessível apenas contém essa palavra (por exemplo,
+    # o botão "Back to homepage" da barra de navegação). A resolução exata pelo nome
+    # acessível é a estratégia semântica de maior confiança. Não se coloca uma
+    # correspondência aproximada de papel neste conjunto inicial de candidatos: o
+    # Playwright escolheria um controle sem relação antes de o resolvedor chegar às
+    # alternativas mais precisas de texto visível e atributos.
     candidates = [
         page.get_by_role(role_normalized, name=name, exact=True)
     ]
-    # Translation/rendering layers can expose the same semantic control with
-    # a slightly different accessible name. Keep exact matching first, then
-    # allow Playwright's semantic substring matching as a generic fallback.
+    # Camadas de tradução e renderização podem expor o mesmo controle semântico com um
+    # nome acessível ligeiramente diferente. Mantém a correspondência exata primeiro e
+    # depois permite a correspondência semântica por substring do Playwright como
+    # alternativa genérica.
     candidates.append(
         page.get_by_role(role_normalized, name=name, exact=False)
     )
@@ -141,12 +144,12 @@ def _safe_role_candidate(
 
 
 async def _visible_menu_item_candidates(page: Page, value: str) -> list[Locator]:
-    """Resolve the actual visible Angular Material menu-item host.
+    """Resolve o host real e visível do item de menu do Angular Material.
 
-    Juice Shop renders menu entries as interactive hosts such as
-    <button mat-menu-item>, while the visible label and icon are nested
-    inside that host. Resolve the host itself so the click is delivered to
-    Angular Material's menu-item handler.
+    O Juice Shop renderiza as entradas de menu como hosts interativos, como <button
+    mat-menu-item>, enquanto o rótulo visível e o ícone ficam aninhados dentro desse
+    host. Resolve o próprio host para que o clique chegue ao tratador do item de menu do
+    Angular Material.
     """
     wanted = _norm(value)
     if not wanted:
@@ -166,8 +169,8 @@ async def _visible_menu_item_candidates(page: Page, value: str) -> list[Locator]
     except Exception:
         panel_count = 0
 
-    # Prefer items belonging to the currently open menu overlay. This avoids
-    # accidentally selecting a hidden/stale menu elsewhere in the DOM.
+    # Prefere itens que pertencem à sobreposição de menu atualmente aberta. Evita
+    # selecionar por engano um menu oculto ou obsoleto em outro ponto do DOM.
     panel_list = [panels.nth(i) for i in range(panel_count)]
 
     if panel_list:
@@ -202,10 +205,10 @@ async def _visible_menu_item_candidates(page: Page, value: str) -> list[Locator]
             except Exception:
                 continue
 
-    # Fallback for the short interval where the CDK overlay has not yet
-    # exposed its role=menu container, but the Angular Material host is
-    # already visible. This is still generic and returns only real
-    # mat-menu-item hosts, not nested text/icon nodes.
+    # Alternativa para o curto intervalo em que a sobreposição do CDK ainda não expôs o
+    # contêiner role=menu, mas o host do Angular Material já está visível. Continua
+    # genérico e devolve apenas hosts mat-menu-item reais, e não nós aninhados de texto
+    # ou ícone.
     if not candidates:
         hosts = page.locator(
             "button[mat-menu-item]:visible, "
@@ -232,7 +235,7 @@ async def _visible_menu_item_candidates(page: Page, value: str) -> list[Locator]
         except Exception:
             pass
 
-    # Last semantic fallback for implementations exposing only role=menuitem.
+    # Última alternativa semântica para implementações que expõem apenas role=menuitem.
     if not candidates:
         try:
             items = page.get_by_role("menuitem", name=value, exact=False)
@@ -345,10 +348,10 @@ async def _associated_field(page: Page, label: str) -> Locator | None:
         except Exception:
             continue
 
-    # Legacy Juice Shop profile forms expose the semantic field through
-    # aria-label even when the visible <label> relationship is not exposed
-    # consistently by Playwright. Match the requested semantic label against
-    # the control's accessible metadata before broader fallbacks.
+    # Formulários legados de perfil do Juice Shop expõem o campo semântico por
+    # aria-label, mesmo quando a relação com o <label> visível não é exposta de forma
+    # consistente pelo Playwright. Compara o rótulo semântico pedido com os metadados
+    # acessíveis do controle antes de alternativas mais amplas.
     controls = page.locator("input, textarea, select, [role='textbox'], [role='combobox']")
     try:
         control_count = await controls.count()
@@ -372,7 +375,7 @@ async def _associated_field(page: Page, label: str) -> Locator | None:
         except Exception:
             continue
 
-    # Angular Material fields may expose the label through a mat-label.
+    # Os campos do Angular Material podem expor o rótulo por um mat-label.
     labels = page.locator("mat-label")
     try:
         count = await labels.count()
@@ -404,9 +407,8 @@ async def _associated_field(page: Page, label: str) -> Locator | None:
 
 
 async def _semantic_control_candidates(page: Page, value: str) -> list[Locator]:
-    """
-    Generic fallback for Angular Material/native controls whose accessible
-    name is generated from a visible label or icon.
+    """Alternativa genérica para controles do Angular Material ou nativos cujo nome
+    acessível é gerado a partir de um rótulo ou ícone visível.
     """
     wanted = _norm(value)
     if not wanted:
@@ -451,9 +453,9 @@ async def _semantic_control_candidates(page: Page, value: str) -> list[Locator]:
                 candidates.append(control)
                 continue
 
-            # Generic legacy/native form relationship. Some Juice Shop pages
-            # use a visible <label> plus a sibling input inside a form-field
-            # container instead of Angular Material's mat-form-field.
+            # Relação genérica de formulário legado ou nativo. Algumas páginas do Juice
+            # Shop usam um <label> visível mais um input irmão dentro de um contêiner de
+            # campo, em vez do mat-form-field do Angular Material.
             try:
                 context_text = await control.evaluate(
                     """(el) => {
@@ -490,7 +492,7 @@ async def _semantic_control_candidates(page: Page, value: str) -> list[Locator]:
 
 
 async def _table_radio_by_header(page: Page, value: str) -> list[Locator]:
-    """Resolve an unnamed radio from a table column header."""
+    """Resolve um radio sem nome a partir do cabeçalho de uma coluna da tabela."""
     wanted = _norm(value)
     if not wanted:
         return []
@@ -550,7 +552,7 @@ async def _table_radio_by_header(page: Page, value: str) -> list[Locator]:
     return candidates
 
 async def _visible_text_row(page: Page, value: str) -> list[Locator]:
-    """Resolve table-like interactive rows by complete visible row text."""
+    """Resolve linhas interativas parecidas com tabela pelo texto visível completo da linha."""
     wanted = _norm(value)
     if not wanted:
         return []
@@ -572,10 +574,10 @@ async def _visible_text_row(page: Page, value: str) -> list[Locator]:
                     candidates.append(row)
                     continue
 
-                # Some Angular Material tables render the semantic value in
-                # a cell whose normalized text differs from the row's exposed
-                # accessible name. Resolve the cell first, then climb to the
-                # same interactive row.
+                # Algumas tabelas do Angular Material renderizam o valor semântico em
+                # uma célula cujo texto normalizado difere do nome acessível exposto da
+                # linha. Resolve primeiro a célula e depois sobe até a mesma linha
+                # interativa.
                 cells = row.locator("td, th, mat-cell, mat-header-cell, [role='cell'], [role='gridcell']")
                 for cell_index in range(await cells.count()):
                     cell = cells.nth(cell_index)
@@ -591,9 +593,8 @@ async def _visible_text_row(page: Page, value: str) -> list[Locator]:
 
 
 async def _visible_text_control(page: Page, value: str) -> list[Locator]:
-    """
-    Resolve controls represented by visible text, including Angular Material
-    radio/checkbox components and icon buttons.
+    """Resolve controles representados por texto visível, incluindo componentes radio e
+    checkbox do Angular Material e botões de ícone.
     """
     wanted = _norm(value)
     if not wanted:
@@ -637,14 +638,14 @@ async def _visible_text_control(page: Page, value: str) -> list[Locator]:
                     or _semantic_text_match(wanted, title)
                 )
 
-                # Angular Material delivery rows expose the delivery name in a
-                # sibling mat-cell while the actual radio control has no name.
+                # As linhas de entrega do Angular Material expõem o nome da entrega em
+                # um mat-cell irmão, enquanto o controle radio em si não tem nome.
                 row_match = False
                 if selector in ("mat-radio-button", "[role='radio']"):
-                    # XPath requires element names or predicates after
-                    # ancestor::. A CSS selector such as [role='row'] is not
-                    # valid there and silently disables semantic row matching.
-                    # Keep the three supported row representations explicit.
+                    # O XPath exige nomes de elemento ou predicados depois de
+                    # ancestor::. Um seletor CSS como [role='row'] não é válido ali e
+                    # desativa em silêncio a correspondência semântica de linhas. Mantém
+                    # explícitas as três representações de linha aceitas.
                     ancestor_locators = (
                         "xpath=ancestor::mat-row[1]",
                         "xpath=ancestor::*[@role='row'][1]",
@@ -669,7 +670,7 @@ async def _visible_text_control(page: Page, value: str) -> list[Locator]:
 
 
 async def _row_radio_by_text(page: Page, value: str) -> list[Locator]:
-    """Resolve a radio by the semantic text of its interactive table row."""
+    """Resolve um radio pelo texto semântico da linha interativa da tabela."""
     wanted = _norm(value)
     if not wanted:
         return []
@@ -706,16 +707,14 @@ async def _row_radio_by_text(page: Page, value: str) -> list[Locator]:
     return candidates
 
 async def _resolve_once(page: Page, target: dict) -> Locator | None:
-    """
-    Resolve a scenario target against the real Juice Shop DOM.
+    """Resolve um alvo de cenário no DOM real do Juice Shop.
 
-    The resolver deliberately prefers semantic Playwright locators but has
-    generic fallbacks for Angular Material, translated labels, ARIA labels,
-    title attributes and controls whose accessible name differs slightly
-    from the scenario text.
+    O resolvedor prefere de propósito locators semânticos do Playwright, mas tem
+    alternativas genéricas para Angular Material, rótulos traduzidos, aria-labels,
+    atributos title e controles cujo nome acessível difere um pouco do texto do cenário.
 
-    This is shared by all 72 scenarios; it must not contain scenario-specific
-    selectors.
+    É compartilhado por todos os cenários e não pode conter seletores específicos de
+    cenário.
     """
     role = target.get("role")
     name = target.get("name")
@@ -734,9 +733,10 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         candidates.extend(await _visible_menu_item_candidates(page, str(menu_value)))
     candidates.extend(_safe_role_candidate(page, role, name, exact))
 
-    # A label target is especially common on native/legacy Juice Shop forms.
-    # The top search is an exception: its visible input lives inside the
-    # custom app-mat-search-bar and must win over generic label heuristics.
+    # Um alvo por rótulo é especialmente comum nos formulários nativos e legados do
+    # Juice Shop. A busca do topo é exceção: o input visível dela fica dentro do
+    # app-mat-search-bar personalizado e deve prevalecer sobre as heurísticas genéricas
+    # de rótulo.
     if label and _norm(str(label)) == "search":
         candidates.extend([
             page.locator("#searchQuery input:visible"),
@@ -773,19 +773,19 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 page.get_by_placeholder(placeholder, exact=False)
             )
 
-    # 4. Visible text / semantic table controls.
-    # Some Angular Material controls do not expose their visible label as an
-    # accessible name. For example, the checkout address radio is unnamed and
-    # its semantic label comes from the table column header. Resolve those
-    # controls semantically before falling back to generic text.
+    # 4. Texto visível e controles semânticos de tabela. Alguns controles do Angular
+    # Material não expõem o rótulo visível como nome acessível. Por exemplo, o radio de
+    # endereço do checkout não tem nome, e o rótulo semântico dele vem do cabeçalho da
+    # coluna da tabela. Resolve esses controles semanticamente antes de recorrer ao
+    # texto genérico.
     if text or name:
         wanted_text = text or name
         role_normalized = str(role or "").casefold()
 
-        # Unnamed Angular Material radios can expose their semantic
-        # identity only through the text of the containing table row (for
-        # example an address, delivery method, or card number). Prefer the
-        # row-semantic resolver before falling back to column-header semantics.
+        # Radios sem nome do Angular Material podem expor a identidade semântica apenas
+        # pelo texto da linha da tabela que os contém (por exemplo, um endereço, uma
+        # forma de entrega ou o número de um cartão). Prefere o resolvedor semântico por
+        # linha antes de recorrer à semântica do cabeçalho de coluna.
         if role_normalized == "radio":
             candidates.extend(
                 await _row_radio_by_text(page, str(wanted_text))
@@ -801,18 +801,18 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 await _table_radio_by_header(page, str(wanted_text))
             )
 
-        # Angular Material menu items can expose an aria-label that
-        # intentionally differs from the translated visible text. For example,
-        # Juice Shop renders Login as aria-label="Go to login page" while the
-        # visible menu item says "Login". When the scenario explicitly asks
-        # for a menuitem by its user-visible name, resolve the rendered control
-        # by its own text as a semantic fallback.
+        # Os itens de menu do Angular Material podem expor um aria-label que difere de
+        # propósito do texto visível traduzido. Por exemplo, o Juice Shop renderiza o
+        # Login como aria-label="Go to login page" enquanto o item de menu visível diz
+        # "Login". Quando o cenário pede explicitamente um menuitem pelo nome visível ao
+        # usuário, resolve o controle renderizado pelo próprio texto como alternativa
+        # semântica.
         if role_normalized == "menuitem" and name:
             candidates.extend(await _visible_menu_item_candidates(page, str(name)))
 
-        # For text-only targets, prefer an actual interactive control over a
-        # nested <span>. Angular Material buttons commonly expose their label
-        # as a child span, and get_by_text() otherwise returns that span.
+        # Para alvos só com texto, prefere um controle interativo de verdade a um <span>
+        # aninhado. Os botões do Angular Material costumam expor o rótulo como um span
+        # filho, e get_by_text() devolveria esse span.
         if not role_normalized:
             candidates.extend(
                 await _visible_text_control(page, str(wanted_text)
@@ -824,33 +824,31 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 await _visible_text_row(page, str(wanted_text))
             )
 
-        # A text-only target can intentionally describe an interactive table
-        # row (for example an address). Resolve that row before get_by_text(),
-        # because get_by_text() often returns the nested mat-cell/span rather
-        # than the row that owns the Angular selection handler.
+        # Um alvo só com texto pode descrever de propósito uma linha interativa da
+        # tabela (por exemplo, um endereço). Resolve essa linha antes de get_by_text(),
+        # porque get_by_text() costuma devolver o mat-cell ou span aninhado, e não a
+        # linha que detém o tratador de seleção do Angular.
         if not role_normalized and text:
             candidates.extend(
                 await _visible_text_row(page, str(wanted_text))
             )
 
-        # Do not use raw visible-text locators for explicitly requested
-        # radio/checkbox targets. If the semantic control is temporarily not
-        # rendered, get_by_text() can resolve an unrelated button such as
-        # "Add New Address", causing a click to navigate away from checkout.
-        # The resolver retries, so it is safer to wait for the actual control.
+        # Não usa locators de texto visível puro para alvos radio ou checkbox pedidos
+        # explicitamente. Se o controle semântico ainda não foi renderizado,
+        # get_by_text() pode resolver um botão sem relação, como "Add New Address", e o
+        # clique navegaria para fora do checkout. O resolvedor tenta de novo, então é
+        # mais seguro esperar pelo controle real.
         if role_normalized not in {"radio", "checkbox"}:
             candidates.append(page.get_by_text(wanted_text, exact=exact))
             if exact:
                 candidates.append(page.get_by_text(wanted_text, exact=False))
 
-    # 5. Generic semantic control fallback. It is independent of
-    # individual scenario IDs and complements the primary ARIA/label lookup.
-    #
-    # For radio/checkbox targets, do not mix generic button/link text into the
-    # candidate pool. Some Juice Shop tables contain a visible "Add ..." button
-    # whose text includes the same word as the selection column (for example
-    # "Address"). Mixing those controls can make a radio target resolve to the
-    # navigation button instead of the selection control.
+    # 5. Alternativa genérica de controle semântico. É independente dos IDs de cenário e
+    # complementa a busca principal por ARIA e rótulo. Para alvos radio ou checkbox, não
+    # mistura texto genérico de botão ou link ao conjunto de candidatos. Algumas tabelas
+    # do Juice Shop têm um botão visível "Add ..." cujo texto inclui a mesma palavra da
+    # coluna de seleção (por exemplo, "Address"). Misturar esses controles pode fazer um
+    # alvo radio resolver para o botão de navegação em vez do controle de seleção.
     control_role = str(role or "").lower()
     for value in (label, placeholder, name, text):
         if value:
@@ -869,16 +867,16 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         except Exception:
             pass
 
-    # 6. Common native/Angular Material semantic fallbacks.
-    # For explicit radio/checkbox targets, NEVER add buttons/links that merely
-    # contain the same text. Checkout uses a radio whose semantic label is the
-    # table header "Address", while the page also contains an "Add New Address"
-    # button. Mixing those controls can navigate to /#/address/create.
+    # 6. Alternativas semânticas comuns do Angular Material e nativas. Para alvos radio
+    # ou checkbox explícitos, NUNCA adiciona botões ou links que apenas contenham o
+    # mesmo texto. O checkout usa um radio cujo rótulo semântico é o cabeçalho de tabela
+    # "Address", enquanto a página também tem um botão "Add New Address". Misturar esses
+    # controles pode navegar para /#/address/create.
     if name and control_role not in {"radio", "checkbox"}:
-        # Menu items in Angular Material are sometimes rendered as a
-        # button/mat-menu-item without a reliable accessible role during the
-        # short interval after the overlay opens. Keep menuitem resolution
-        # semantic and framework-generic.
+        # Os itens de menu do Angular Material às vezes são renderizados como um botão
+        # ou mat-menu-item sem um papel acessível confiável no curto intervalo após a
+        # sobreposição abrir. Mantém a resolução de menuitem semântica e genérica para
+        # qualquer framework.
         if control_role == "menuitem":
             candidates.extend([
                 page.locator("mat-menu-item").filter(has_text=name),
@@ -886,8 +884,8 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 page.locator("button").filter(has_text=name),
             ])
 
-        # Buttons and links often have a visible label but no stable accessible
-        # name because of nested icons.
+        # Botões e links costumam ter um rótulo visível, mas nenhum nome acessível
+        # estável por causa de ícones aninhados.
         candidates.extend([
             page.locator("button").filter(has_text=name),
             page.locator("[role='button']").filter(has_text=name),
@@ -895,13 +893,13 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             page.locator("[role='link']").filter(has_text=name),
         ])
 
-        # Attribute values can contain quotes or CSS-significant characters.
-        # Avoid interpolating scenario text into raw CSS selectors; the generic
-        # attribute scan below resolves aria-label/title safely.
-        #
-        # Playwright's semantic locators are preferred here. Attribute matching
-        # is intentionally handled by the DOM scan below so malformed target
-        # text cannot produce "Unexpected token while parsing css selector".
+        # Valores de atributo podem conter aspas ou caracteres significativos em CSS.
+        # Evita interpolar o texto do cenário em seletores CSS brutos; a varredura
+        # genérica de atributos mais abaixo resolve aria-label e title com segurança.
+        # Aqui se preferem os locators semânticos do Playwright. A correspondência de
+        # atributos é tratada de propósito pela varredura do DOM abaixo, para que um
+        # texto de alvo malformado não gere "Unexpected token while parsing css
+        # selector".
         candidates.extend([
             page.get_by_title(name, exact=exact),
         ])
@@ -917,10 +915,11 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         if associated is not None:
             candidates.append(associated)
 
-    # 6b. Case-insensitive semantic attribute fallback for controls whose
-    # accessible name differs only by casing/punctuation or is exposed through
-    # aria-label/title rather than inner text. This is especially important for
-    # icon-only Angular Material buttons such as "Print order confirmation".
+    # 6b. Alternativa semântica de atributos, sem diferenciar maiúsculas e minúsculas,
+    # para controles cujo nome acessível difere apenas por caixa ou pontuação, ou é
+    # exposto por aria-label ou title em vez do texto interno. É especialmente
+    # importante para botões de apenas ícone do Angular Material, como "Print order
+    # confirmation".
     if role and name:
         role_tag_map = {
             "button": "button,[role='button']",
@@ -951,10 +950,11 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 pass
 
-    # 7. Generic DOM attribute fallbacks for legacy/Angular controls.
-    # These attributes are stable semantic metadata, not scenario-specific selectors.
-    # Legacy Juice Shop screens can expose native inputs through id/name while
-    # the label relationship is not recognized by Playwright's get_by_label().
+    # 7. Alternativas genéricas de atributos do DOM para controles legados ou do
+    # Angular. Esses atributos são metadados semânticos estáveis, e não seletores
+    # específicos de cenário. Telas legadas do Juice Shop podem expor inputs nativos por
+    # id/name enquanto a relação com o rótulo não é reconhecida pelo get_by_label() do
+    # Playwright.
     for value in (name, label, text, placeholder):
         if not value:
             continue
@@ -962,8 +962,8 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         if not wanted:
             continue
 
-        # Exact semantic attributes first. This is generic and derived from
-        # the scenario target rather than from any scenario ID.
+        # Atributos semânticos exatos primeiro. É genérico e derivado do alvo do
+        # cenário, e não de algum ID de cenário.
         for attr in ("name", "id", "formcontrolname"):
             try:
                 candidates.append(
@@ -1005,8 +1005,8 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-    # Some Juice Shop screens expose native inputs with id/name but no accessible
-    # label that Playwright can resolve directly.
+    # Algumas telas do Juice Shop expõem inputs nativos com id/name, mas sem um rótulo
+    # acessível que o Playwright consiga resolver diretamente.
     for value in (name, label, text, placeholder):
         if not value:
             continue
@@ -1040,10 +1040,10 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-    # 8. Native form fallback using label/control relationships.
-    # This deliberately works from the target text rather than scenario IDs,
-    # and also covers legacy pages where Playwright's get_by_label() does not
-    # infer the association reliably.
+    # 8. Alternativa de formulário nativo usando a relação entre rótulo e controle.
+    # Trabalha de propósito a partir do texto do alvo, e não de IDs de cenário, e também
+    # cobre páginas legadas em que o get_by_label() do Playwright não infere a
+    # associação de forma confiável.
     for value in (label, name, text):
         if not value:
             continue
@@ -1067,7 +1067,7 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 control_name = await control.get_attribute("name")
                 placeholder_value = await control.get_attribute("placeholder")
 
-                # Semantic attributes are authoritative.
+                # Atributos semânticos têm prioridade.
                 if any(
                     _semantic_text_match(wanted, candidate)
                     for candidate in (control_id, control_name, placeholder_value)
@@ -1076,7 +1076,7 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                     candidates.append(control)
                     continue
 
-                # Explicit label[for] -> control relationship.
+                # Relação explícita label[for] -> controle.
                 if control_id:
                     linked_label = page.locator(
                         f"label[for='{control_id}']"
@@ -1089,7 +1089,7 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                             candidates.append(control)
                             continue
 
-                # Sibling/ancestor label relationship used by legacy forms.
+                # Relação de rótulo irmão ou ancestral, usada por formulários legados.
                 parent = control.locator(
                     "xpath=ancestor::*[self::form or contains(@class, 'field')][1]"
                 )
@@ -1101,11 +1101,11 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-    # 8. Final generic DOM association fallback.
-    # Some legacy Juice Shop forms expose a real native input whose label
-    # relationship is present in the DOM but is not exposed consistently by
-    # Playwright's accessible-name machinery. Resolve it from rendered DOM
-    # context without encoding any scenario ID or page route.
+    # 8. Última alternativa genérica de associação no DOM. Alguns formulários legados do
+    # Juice Shop expõem um input nativo real cuja relação com o rótulo está presente no
+    # DOM, mas não é exposta de forma consistente pelo mecanismo de nome acessível do
+    # Playwright. Resolve a partir do contexto do DOM renderizado, sem codificar nenhum
+    # ID de cenário nem rota de página.
     for value in (label, name, text):
         if not value:
             continue
@@ -1113,8 +1113,8 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         if not wanted:
             continue
 
-        # Direct semantic id/name fallback. This remains generic: a target
-        # "Username" can resolve an input with id/name "username".
+        # Alternativa direta por id/name semântico. Continua genérico: um alvo
+        # "Username" pode resolver um input com id/name "username".
         for candidate in (str(value), wanted.replace(" ", "-")):
             try:
                 for selector in (
@@ -1129,9 +1129,9 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-        # DOM-level association fallback. It handles label[for], nested labels
-        # and legacy form containers while still deriving the match from the
-        # action target supplied by the scenario.
+        # Alternativa de associação no nível do DOM. Trata label[for], labels aninhados
+        # e contêineres de formulário legados, sempre derivando a correspondência do
+        # alvo da ação fornecido pelo cenário.
         try:
             selectors = await page.locator(
                 "input:not([type='hidden']), textarea, select"
@@ -1194,10 +1194,10 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
         except Exception:
             pass
 
-    # 8. Attribute fallbacks for Angular-generated controls.
+    # 8. Alternativas por atributos para controles gerados pelo Angular.
 
-    # has_text() inspects descendants, not attribute values, so aria-label
-    # and title must be checked explicitly.
+    # has_text() inspeciona descendentes, e não valores de atributo, então aria-label e
+    # title precisam ser verificados explicitamente.
     for value in (name, label, text):
         if not value:
             continue
@@ -1227,12 +1227,12 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
                 except Exception:
                     continue
 
-    # 9. Icon-only Angular Material controls.
-    # Juice Shop intentionally uses mat-icon-button elements whose accessible
-    # name can be empty because the visible action is represented only by a
-    # Font Awesome icon (plus, minus, trash, etc.). The scenario still names
-    # the user action semantically. Map that intent to the icon metadata
-    # instead of hard-coding a page or scenario selector.
+    # 9. Controles do Angular Material só com ícone. O Juice Shop usa de propósito
+    # elementos mat-icon-button cujo nome acessível pode estar vazio, porque a ação
+    # visível é representada apenas por um ícone do Font Awesome (mais, menos, lixeira
+    # etc.). O cenário continua nomeando a ação do usuário de forma semântica. Mapeia
+    # essa intenção para os metadados do ícone, em vez de codificar um seletor de página
+    # ou de cenário.
     if role and role.lower() in {"button", "link"} and name:
         wanted = _norm(str(name))
         icon_patterns: list[tuple[tuple[str, ...], str]] = [
@@ -1275,11 +1275,10 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
 
             break
 
-    # 10. Radio controls without an accessible name.
-    # Angular Material renders the radio itself without an accessible name in
-    # several Juice Shop tables. Associate it with the semantic text of its
-    # containing row so targets such as "Address", "Standard" or a card suffix
-    # remain generic and do not depend on table position.
+    # 10. Controles radio sem nome acessível. O Angular Material renderiza o próprio
+    # radio sem nome acessível em várias tabelas do Juice Shop. Associa-o ao texto
+    # semântico da linha que o contém, para que alvos como "Address", "Standard" ou o
+    # sufixo de um cartão continuem genéricos e não dependam da posição na tabela.
     if role and role.lower() == "radio" and name:
         wanted = _norm(str(name))
         radio_nodes = page.locator("mat-radio-button, [role='radio']")
@@ -1324,11 +1323,11 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-    # Angular Material tables can expose unnamed radios whose semantic
-    # meaning comes from the column header rather than the radio itself.
-    # Resolve the requested column first and then select a radio from the
-    # first visible data row in that same column. This is generic for address,
-    # delivery, payment and any future table-backed selection.
+    # As tabelas do Angular Material podem expor radios sem nome cujo significado
+    # semântico vem do cabeçalho da coluna, e não do próprio radio. Resolve primeiro a
+    # coluna pedida e depois seleciona um radio da primeira linha de dados visível nessa
+    # mesma coluna. É genérico para endereço, entrega, pagamento e qualquer seleção
+    # futura apoiada em tabela.
     if role and role.lower() == "radio" and name and not candidates:
         wanted = _norm(str(name))
         tables = page.locator("table, mat-table")
@@ -1382,21 +1381,21 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
             except Exception:
                 continue
 
-        # Do not fall back to an arbitrary visible radio merely because a
-        # matching header exists. The address table can be rendered before its
-        # data rows are available, and another radio elsewhere on the page is
-        # not evidence that the requested semantic control exists.
-        #
-        # This distinction is important for checkout preconditions: resolving
-        # a phantom "Address" radio would make the fixture look valid and let
-        # the scenario proceed until Checkout redirects to /#/address/create.
+        # Não recorre a um radio visível qualquer só porque existe um cabeçalho
+        # correspondente. A tabela de endereços pode ser renderizada antes de as linhas
+        # de dados estarem disponíveis, e outro radio em qualquer ponto da página não
+        # prova que o controle semântico pedido existe. Essa distinção é importante para
+        # as pré-condições do checkout: resolver um radio "Address" fantasma faria a
+        # preparação parecer válida e deixaria o cenário seguir até o Checkout
+        # redirecionar para /#/address/create.
 
     result = await first_visible(candidates)
     if result is not None:
         return result
 
-    # Final retry for legacy native forms whose DOM attributes are
-    # normalized differently from the scenario wording (e.g. Username -> username).
+    # Última tentativa para formulários nativos legados cujos atributos do DOM são
+    # normalizados de forma diferente da redação do cenário (por exemplo, Username ->
+    # username).
     values = [label, name, text]
     for value in values:
         if not value:
@@ -1425,17 +1424,18 @@ async def _resolve_once(page: Page, target: dict) -> Locator | None:
 
 
 async def resolve(page: Page, target: dict) -> Locator | None:
-    """
-    Resolve a target with short, fresh DOM retries.
+    """Resolve um alvo com novas tentativas curtas, sempre sobre um DOM atual.
 
-    The important distinction from the previous implementation is that each
-    retry rebuilds the semantic candidate set. Angular can replace controls
-    after navigation, data loading or change detection; retaining the original
-    Locator list can therefore keep searching a stale DOM representation.
+    A diferença importante em relação à implementação anterior é que cada nova tentativa
+    reconstrói o conjunto de candidatos semânticos. O Angular pode substituir controles
+    após a navegação, o carregamento de dados ou a detecção de mudanças; manter a lista
+    original de Locators pode, portanto, continuar procurando em uma representação
+    obsoleta do DOM.
     """
-    # SPA/Angular data-backed views can become semantically available after
-    # the route has already changed. Keep the retry budget bounded, but give
-    # the UI enough time to hydrate before declaring a locator unavailable.
+    # Visões da SPA/Angular apoiadas em dados podem ficar semanticamente disponíveis
+    # depois que a rota já mudou. Mantém limitado o orçamento de novas tentativas, mas
+    # dá à interface tempo suficiente para hidratar antes de declarar um locator
+    # indisponível.
     attempts = 16
     for attempt in range(attempts):
         result = await _resolve_once(page, target)

@@ -8,4 +8,4 @@ project_root_text = str(PROJECT_ROOT)
 if project_root_text not in sys.path:
     sys.path.insert(0, project_root_text)
 
-# Ensure imports resolve consistently under both local pytest and GitHub Actions.
+# Garante que as importações funcionem do mesmo modo no pytest local e no GitHub Actions.

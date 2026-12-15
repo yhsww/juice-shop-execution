@@ -6,7 +6,7 @@ Imagem fixada: `bkimminich/juice-shop:v20.3.0`.
 
 ## Inicialização
 
-Na raiz de `juice-shop-execution`, use:
+Na raiz de `juice-shop-scenario-runner`, use:
 
 ```powershell
 python run.py --start-app --scenario CEN-IDT-01

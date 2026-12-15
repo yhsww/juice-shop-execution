@@ -1,1 +1,1 @@
-# Package marker for reliable imports across Python environments.
+# Marcador de pacote, para importações confiáveis em diferentes ambientes Python.

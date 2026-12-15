@@ -22,7 +22,9 @@ async def scroll_into_view(locator) -> None:
 
 
 async def _dismiss_blocking_overlay(page) -> bool:
-    """Dismiss only known, clearly non-functional overlays that block input."""
+    """Dispensa apenas sobreposições conhecidas e claramente não funcionais que bloqueiam a
+    entrada.
+    """
     cookie_containers = page.locator(
         "[aria-label='cookieconsent']:visible, "
         ".cc-window:visible, .cc-floating:visible, .cc-banner:visible"
@@ -32,8 +34,8 @@ async def _dismiss_blocking_overlay(page) -> bool:
     except Exception:
         cookie_count = 0
 
-    # CookieConsent labels are configurable/localized. Prefer the component's
-    # own compliance button rather than guessing its text.
+    # Os rótulos do CookieConsent são configuráveis e localizados. Prefere o botão de
+    # aceite do próprio componente a adivinhar o texto.
     for index in range(cookie_count):
         container = cookie_containers.nth(index)
         try:
@@ -55,8 +57,8 @@ async def _dismiss_blocking_overlay(page) -> bool:
         except Exception:
             continue
 
-    # Application dialogs are handled only when an explicit dismiss/close
-    # affordance exists. Never click an arbitrary business-action button.
+    # Os diálogos da aplicação só são tratados quando existe uma opção explícita de
+    # dispensar ou fechar. Nunca clica em um botão de ação de negócio arbitrário.
     candidates = page.locator(
         "[role='dialog']:visible, [role='alertdialog']:visible, "
         ".cdk-overlay-pane:visible, .mat-mdc-dialog-container:visible"
@@ -87,19 +89,21 @@ async def _dismiss_blocking_overlay(page) -> bool:
     return False
 
 async def click(locator) -> None:
-    """Click a control with bounded actionability recovery.
+    """Clica em um controle com recuperação limitada de acionabilidade.
 
-    A click must not consume the entire global action budget merely waiting
-    for Playwright actionability. The executor already has a scenario-level
-    timeout, so this primitive uses a short retry budget and then applies a
-    generic force-click fallback only when no functional dialog is blocking.
+    Um clique não pode consumir todo o orçamento global da ação só esperando a
+    acionabilidade do Playwright. O executor já tem um timeout no nível do cenário,
+    então esta primitiva usa um orçamento curto de novas tentativas e só depois aplica
+    um clique forçado genérico, e apenas quando nenhum diálogo funcional está
+    bloqueando.
     """
     page = locator.page
     await scroll_into_view(locator)
 
-    # Keep click actionability bounded. A blocked target is recoverable through
-    # overlay dismissal or a fresh semantic resolution; it should not consume
-    # the whole 20s action budget before those recovery paths run.
+    # Mantém limitada a espera pela acionabilidade do clique. Um alvo bloqueado é
+    # recuperável por dispensa de sobreposição ou por uma nova resolução semântica; ele
+    # não deve consumir todo o orçamento de 20s da ação antes de esses caminhos de
+    # recuperação rodarem.
     click_timeout = min(
         3000,
         max(800, int(settings.action_timeout_ms)),
@@ -112,11 +116,11 @@ async def click(locator) -> None:
         await locator.click(timeout=click_timeout)
     except Exception as exc:
         first_error = exc
-        # Some Angular components expose the user interaction on the host
-        # element while Playwright's actionability check is blocked by a
-        # transparent/animated layer. Deliver one native DOM click before
-        # retrying expensive actionability paths. This is generic and preserves
-        # the component's real event handlers.
+        # Alguns componentes do Angular expõem a interação do usuário no elemento host,
+        # enquanto a verificação de acionabilidade do Playwright é bloqueada por uma
+        # camada transparente ou animada. Entrega um clique nativo no DOM antes de
+        # tentar os caminhos caros de acionabilidade. É genérico e preserva os
+        # tratadores de evento reais do componente.
         try:
             await locator.evaluate("(el) => el.click()")
             return
@@ -127,11 +131,11 @@ async def click(locator) -> None:
         try:
             await locator.click(timeout=click_timeout)
         except Exception:
-            # CookieConsent is infrastructure UI, not application behavior.
-            # If it remains visible after the semantic dismissal attempt,
-            # force-click only the original user target instead of letting a
-            # fixed consent layer turn a valid UI action into an automation
-            # error. Functional dialogs still block the action.
+            # O CookieConsent é interface de infraestrutura, e não comportamento da
+            # aplicação. Se continuar visível após a tentativa de dispensa semântica,
+            # força o clique apenas no alvo original do usuário, em vez de deixar uma
+            # camada fixa de consentimento transformar uma ação válida em erro de
+            # automação. Diálogos funcionais continuam bloqueando a ação.
             cookie_visible = False
             try:
                 cookie_visible = await page.locator(
@@ -160,12 +164,13 @@ async def click(locator) -> None:
             except Exception:
                 raise first_error
 
-    # Radio components must be clicked only once. The resolver/precondition
-    # layer is responsible for locating the semantic radio; do not add a
-    # second row interaction that can toggle the same SelectionModel.
+    # Componentes de radio só devem ser clicados uma vez. A camada de resolução e
+    # pré-condição é responsável por localizar o radio semântico; não se deve
+    # acrescentar uma segunda interação na linha, que pode alternar o mesmo
+    # SelectionModel.
 
 async def _read_control_value(locator) -> str | None:
-    """Read the current value of a text-like control without assuming its DOM type."""
+    """Lê o valor atual de um controle de tipo texto sem supor o tipo do DOM."""
     try:
         tag_name = (await locator.evaluate("(el) => el.tagName")).upper()
     except Exception:
@@ -185,16 +190,17 @@ async def _read_control_value(locator) -> str | None:
 
 
 async def fill(locator, value: str) -> None:
-    """Fill native text controls and verify the value actually reached the control.
+    """Preenche controles de texto nativos e confere se o valor realmente chegou ao
+    controle.
 
-    Angular Material forms can re-render a control during change detection.
-    A successful Playwright fill call therefore is not, by itself, sufficient
-    evidence that the intended value survived in the live DOM. The primitive
-    verifies the resulting value and retries through a generic focus/type path
-    when the framework replaced or reset the control.
+    Os formulários do Angular Material podem renderizar de novo um controle durante a
+    detecção de mudanças. Uma chamada de preenchimento do Playwright bem-sucedida, por
+    si só, não prova que o valor desejado sobreviveu no DOM atual. A primitiva confere o
+    valor resultante e tenta de novo por um caminho genérico de foco e digitação quando
+    o framework substituiu ou reiniciou o controle.
 
-    Scenario definitions remain semantic; no page- or scenario-specific
-    selector is introduced here.
+    As definições de cenário continuam semânticas; nenhum seletor específico de página
+    ou cenário é introduzido aqui.
     """
     await scroll_into_view(locator)
 
@@ -219,10 +225,10 @@ async def fill(locator, value: str) -> None:
         if current != value:
             return False
 
-        # Angular can accept the DOM mutation and then recreate the control
-        # during change detection. A single immediate read is therefore not
-        # enough evidence that the value survived. For a stable check, sample
-        # the live locator again after a short framework-settling interval.
+        # O Angular pode aceitar a mutação no DOM e depois recriar o controle durante a
+        # detecção de mudanças. Uma única leitura imediata, portanto, não prova que o
+        # valor sobreviveu. Para uma verificação estável, amostra o locator atual de
+        # novo após um curto intervalo de estabilização do framework.
         if stable:
             await locator.page.wait_for_timeout(120)
             current = await _read_control_value(locator)
@@ -236,25 +242,26 @@ async def fill(locator, value: str) -> None:
     except Exception:
         pass
 
-    # The first fill may have targeted a control instance that Angular replaced
-    # immediately after the input event. Recover with a real keyboard sequence
-    # against the live locator so Angular receives the same input/change events
-    # a user would generate.
+    # O primeiro preenchimento pode ter atingido uma instância de controle que o Angular
+    # substituiu logo após o evento de entrada. Recupera com uma sequência real de
+    # teclado no locator atual, para que o Angular receba os mesmos eventos de input e
+    # change que um usuário geraria.
     try:
         await click(locator)
         await locator.press("ControlOrMeta+A", timeout=1500)
         await locator.press("Backspace", timeout=1500)
-        # Prefer Playwright's user-like sequential keyboard path for
-        # controls that attach custom Angular input handlers.
+        # Prefere o caminho sequencial de teclado do Playwright, parecido com o de um
+        # usuário, para controles que anexam tratadores de entrada personalizados do
+        # Angular.
         await locator.press_sequentially(
             value,
             timeout=settings.action_timeout_ms,
         )
 
-        # Some Angular controls replace the native node during change
-        # detection. If the keyboard path still does not survive, update the
-        # live DOM property through its native setter and emit the normal input
-        # lifecycle. This remains generic and is only a recovery path.
+        # Alguns controles do Angular substituem o nó nativo durante a detecção de
+        # mudanças. Se o caminho de teclado também não sobreviver, atualiza a
+        # propriedade do DOM atual pelo setter nativo e emite o ciclo normal de eventos
+        # de entrada. Continua genérico e é apenas um caminho de recuperação.
         try:
             await locator.evaluate(
                 """(el, nextValue) => {
@@ -368,19 +375,19 @@ async def select_option(locator, value: str) -> None:
 
             return None
 
-        # Angular Material renders mat-select options in a CDK overlay. If
-        # another overlay is already open, clicking the trigger again is
-        # incorrect: the backdrop intercepts the click. Reuse an already
-        # visible matching option first, then open the select only when needed.
+        # O Angular Material renderiza as opções do mat-select em uma sobreposição do
+        # CDK. Se outra sobreposição já estiver aberta, clicar no gatilho de novo está
+        # incorreto: o backdrop intercepta o clique. Reaproveita primeiro uma opção
+        # correspondente já visível e só abre o select quando necessário.
         option = await find_visible_option()
 
         if option is None:
             try:
                 await locator.click(timeout=settings.action_timeout_ms)
             except Exception:
-                # A stale/open overlay can make the trigger unclickable. Give
-                # Angular a brief chance to settle and inspect the overlay again
-                # before failing the whole action.
+                # Uma sobreposição obsoleta ou aberta pode deixar o gatilho sem resposta
+                # ao clique. Dá ao Angular uma breve chance de estabilizar e inspeciona
+                # a sobreposição de novo antes de falhar a ação inteira.
                 await locator.page.wait_for_timeout(150)
                 option = await find_visible_option()
                 if option is None:
@@ -408,10 +415,9 @@ async def select_option(locator, value: str) -> None:
 
         await scroll_into_view(option)
 
-        # The option lives inside the CDK overlay, not inside the mat-select
-        # element. Clicking the option is therefore the correct interaction
-        # point and also closes the overlay through Angular Material's normal
-        # selection lifecycle.
+        # A opção fica dentro da sobreposição do CDK, e não dentro do elemento
+        # mat-select. Clicar na opção é, portanto, o ponto de interação correto e também
+        # fecha a sobreposição pelo ciclo normal de seleção do Angular Material.
         await option.click(timeout=settings.action_timeout_ms)
         return
 
@@ -422,14 +428,14 @@ async def select_option(locator, value: str) -> None:
 
 
 async def _click_visible_menuitem_host(page: Page, value: str) -> bool:
-    """Click the live Angular Material menu-item host without locator races.
+    """Clica no host do item de menu atual do Angular Material, sem disputas de locator.
 
-    Angular Material/CDK can replace an overlay item between Locator resolution
-    and Playwright actionability checks. A Locator.evaluate() call can then wait
-    for a detached element until the full timeout. For menu items, resolve the
-    current visible host directly inside the page and invoke its native click
-    in the same DOM turn. This remains generic: the scenario supplies only the
-    semantic menu-item name.
+    O Angular Material/CDK pode substituir um item da sobreposição entre a resolução do
+    Locator e as verificações de acionabilidade do Playwright. Uma chamada
+    Locator.evaluate() pode então esperar por um elemento desanexado até o timeout
+    completo. Para itens de menu, resolve o host visível atual diretamente dentro da
+    página e dispara o clique nativo no mesmo ciclo do DOM. Continua genérico: o cenário
+    fornece apenas o nome semântico do item de menu.
     """
     wanted = normalize_text(value)
     if not wanted:
@@ -525,23 +531,23 @@ async def _click_visible_menuitem_host(page: Page, value: str) -> bool:
 
 
 async def click_target(page: Page, target: dict, attempts: int = 5) -> None:
-    """Resolve and click a semantic target, recovering from SPA re-rendering.
+    """Resolve e clica em um alvo semântico, recuperando-se de novas renderizações da SPA.
 
-    A semantic resolver can legitimately return a nested label/span when the
-    framework has not finished exposing the final ARIA tree. Before clicking,
-    normalize such a result to its nearest interactive ancestor. This is
-    framework-generic and avoids selectors tied to individual scenarios.
+    Um resolvedor semântico pode legitimamente devolver um label ou span aninhado quando
+    o framework ainda não terminou de expor a árvore ARIA final. Antes de clicar,
+    normaliza esse resultado para o ancestral interativo mais próximo. É genérico para
+    qualquer framework e evita seletores ligados a cenários individuais.
     """
     last_error: Exception | None = None
     requested_role = str(target.get("role") or "").casefold()
 
     for _ in range(max(1, attempts)):
-        # Angular Material menu items are transient overlay hosts, and some
-        # scenario definitions describe them only by visible text instead of
-        # role=menuitem. When a menu is visibly open, use the same semantic
-        # live-host path for any click target that supplies a text/name value.
-        # This keeps the recovery generic while avoiding a hard-coded scenario
-        # selector or scenario ID.
+        # Os itens de menu do Angular Material são hosts transitórios de sobreposição, e
+        # algumas definições de cenário os descrevem apenas pelo texto visível, em vez
+        # de role=menuitem. Quando um menu está visivelmente aberto, usa o mesmo caminho
+        # de host semântico atual para qualquer alvo de clique que informe um valor de
+        # texto ou nome. Assim a recuperação continua genérica e evita um seletor ou ID
+        # de cenário fixo no código.
         menu_value = str(
             target.get("name") or target.get("text") or target.get("label") or ""
         ).strip()
@@ -599,17 +605,17 @@ async def click_target(page: Page, target: dict, attempts: int = 5) -> None:
                     if await ancestor.count() and await ancestor.first.is_visible():
                         locator = ancestor.first
 
-            # A row target is itself an interaction target in Juice Shop
-            # checkout tables: the application attaches the selection handler
-            # to the mat-row/tr. Descending into the radio is unsafe because the
-            # radio click also bubbles to the row and can toggle the same
-            # SelectionModel twice. Keep the semantic row as the click target.
+            # Nas tabelas de checkout do Juice Shop, a linha é, por si só, um alvo de
+            # interação: a aplicação anexa o tratador de seleção ao mat-row/tr. Descer
+            # até o radio não é seguro, porque o clique no radio também sobe até a linha
+            # e pode alternar o mesmo SelectionModel duas vezes. Mantém a linha
+            # semântica como alvo do clique.
 
-            # Radio actions are selection intents, not toggle intents.
-            # Text-only scenario targets such as "0002" or "Standard Delivery"
-            # can legitimately resolve directly to a mat-radio-button even
-            # when no role was declared. Treat the real resolved control as a
-            # radio so its Angular selection lifecycle is handled consistently.
+            # Ações em radio são intenções de seleção, e não de alternância. Alvos de
+            # cenário só com texto, como "0002" ou "Standard Delivery", podem
+            # legitimamente resolver direto para um mat-radio-button mesmo sem role
+            # declarado. Trata o controle realmente resolvido como radio, para que o
+            # ciclo de seleção do Angular seja tratado de forma consistente.
             try:
                 resolved_tag = (await locator.evaluate("(el) => el.tagName")).lower()
                 resolved_role = (await locator.get_attribute("role") or "").casefold()
@@ -622,23 +628,23 @@ async def click_target(page: Page, target: dict, attempts: int = 5) -> None:
                 or resolved_role == "radio"
             )
 
-            # When possible, use the native radio input so Angular Material's
-            # selection lifecycle receives the same event as a user choice.
+            # Quando possível, usa o input radio nativo, para que o ciclo de seleção do
+            # Angular Material receba o mesmo evento de uma escolha do usuário.
             if effective_radio:
                 try:
                     selected = (await locator.get_attribute("aria-checked") or "").casefold()
                 except Exception:
                     selected = ""
-                # A selected radio can still require a click to notify its
-                # parent component. Native radios do not toggle off when clicked
-                # while selected, so always deliver one host click and verify the
-                # resulting component state.
+                # Um radio já selecionado ainda pode exigir um clique para notificar o
+                # componente pai. Radios nativos não se desmarcam ao serem clicados
+                # quando selecionados, então sempre dispara um clique no host e confere
+                # o estado resultante do componente.
 
-                # Material radios are not native inputs from the scenario's
-                # point of view. Playwright.check() may update the nested input
-                # without delivering the host component's (click) handler,
-                # which is exactly how Juice Shop emits payment selection.
-                # Prefer the host click, then verify the component state.
+                # Os radios do Material não são inputs nativos do ponto de vista do
+                # cenário. O Playwright.check() pode atualizar o input aninhado sem
+                # disparar o tratador (click) do componente host, que é exatamente como
+                # o Juice Shop emite a seleção de pagamento. Prefere o clique no host e
+                # depois confere o estado do componente.
                 await page.wait_for_timeout(60)
                 await click(locator)
                 await page.wait_for_timeout(100)
@@ -702,15 +708,17 @@ async def click_target(page: Page, target: dict, attempts: int = 5) -> None:
                     "O radio foi acionado, mas o estado selecionado não foi refletido no componente."
                 )
 
-            # Give Angular one render turn before interacting. The target is
-            # resolved again on every retry, so this is not a scenario wait.
+            # Dá ao Angular um ciclo de renderização antes de interagir. O alvo é
+            # resolvido de novo a cada nova tentativa, então isso não é uma espera de
+            # cenário.
             await page.wait_for_timeout(80)
             await click(locator)
 
             if requested_role == "row":
-                # Checkout rows own the Angular selection handler. If a ripple
-                # or translated wrapper swallowed the row event, recover only
-                # when the row's own radio is still unselected.
+                # As linhas do checkout é que detêm o tratador de seleção do Angular. Se
+                # um efeito ripple ou um contêiner traduzido engoliu o evento da linha,
+                # recupera apenas quando o radio da própria linha continua não
+                # selecionado.
                 try:
                     radios = locator.locator(
                         "mat-radio-button, [role='radio'], input[type='radio']"
@@ -736,10 +744,11 @@ async def click_target(page: Page, target: dict, attempts: int = 5) -> None:
         except Exception as exc:
             last_error = exc
 
-            # Angular Material/CDK overlays can make Playwright's native
-            # actionability check fail even though the live component is
-            # present and clickable. For semantic menu items and radios, the
-            # component's own DOM click is a generic event-delivery fallback.
+            # As sobreposições do Angular Material/CDK podem fazer a verificação nativa
+            # de acionabilidade do Playwright falhar mesmo quando o componente atual
+            # está presente e clicável. Para itens de menu semânticos e radios, o clique
+            # no DOM do próprio componente é uma alternativa genérica de entrega do
+            # evento.
             if requested_role in {"menuitem", "radio", "row", "button"}:
                 try:
                     fresh = await resolve(page, target)

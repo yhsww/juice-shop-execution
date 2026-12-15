@@ -33,11 +33,11 @@ def _successful_steps(execution: dict) -> list[dict]:
 
 
 def _observed_behavior(execution: dict) -> str:
-    """Build a conservative scenario-level observation from execution evidence.
+    """Monta uma observação conservadora do cenário a partir da evidência da execução.
 
-    This is intentionally evidence-first: it never upgrades the declared
-    expectation into an observed fact. The report describes only successful
-    steps, their UI responses, and the final observable state.
+    O critério é intencionalmente baseado na evidência: nunca transforma a expectativa
+    declarada em fato observado. O relatório descreve apenas os passos bem-sucedidos, as
+    respostas da interface e o estado final observável.
     """
     steps = _successful_steps(execution)
     observations = _unique([
@@ -89,7 +89,7 @@ def _observed_data(execution: dict, scenario: dict) -> str:
 
 
 def _scenario_description(scenario: dict, execution: dict) -> str:
-    """Describe the scenario without introducing a new REQ/END/COMP artifact."""
+    """Descreve o cenário sem introduzir um novo artefato REQ/END/COMP."""
     name = str(scenario.get("name") or "").strip()
     flow = str(scenario.get("flow") or "").strip()
     actor = str(scenario.get("actor") or "").strip()
@@ -183,7 +183,7 @@ def save_domain_reports(
     scenarios: list[dict],
     executions: list[dict],
 ) -> None:
-    """Persist domain consolidations only for a complete successful run."""
+    """Grava as consolidações por domínio somente para uma execução completa e aprovada."""
     if not executions or any(item.get("status") != "PASSED" for item in executions):
         return
 

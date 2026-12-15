@@ -1,8 +1,10 @@
 # Juice Shop Scenario Runner
 
-[![Testes](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml/badge.svg)](https://github.com/yhsww/juice-shop-execution/actions/workflows/tests.yml)
+[![Testes](https://github.com/yhsww/juice-shop-scenario-runner/actions/workflows/tests.yml/badge.svg)](https://github.com/yhsww/juice-shop-scenario-runner/actions/workflows/tests.yml)
 
-Ferramenta de automação de testes funcionais que executa, no navegador, cenários descritos em arquivos JSON contra o [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) e produz evidências e relatórios de cada execução.
+O **Juice Shop Scenario Runner** é uma ferramenta de automação de testes funcionais. Ele executa, no navegador, cenários descritos em arquivos JSON contra o [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) e produz evidências e relatórios de cada execução.
+
+O projeto se chamava `juice-shop-execution`. O endereço antigo no GitHub redireciona para o atual.
 
 Foi criada para apoiar uma pesquisa de recuperação de requisitos por engenharia reversa. O Juice Shop é tratado como uma loja virtual de sucos, e os desafios de segurança ficam fora do escopo.
 
@@ -27,6 +29,8 @@ cenários (JSON) → execução (Playwright) → evidências → texto (LLM) →
 ## Instalação
 
 ```bash
+git clone https://github.com/yhsww/juice-shop-scenario-runner.git
+cd juice-shop-scenario-runner
 python -m venv .venv
 source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt

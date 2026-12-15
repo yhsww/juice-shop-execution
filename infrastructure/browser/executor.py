@@ -114,12 +114,13 @@ async def _safe_observe(page: Page, fallback: UIState) -> UIState:
 
 
 async def _install_mutation_observer(page: Page) -> None:
-    """Install a short-lived, page-generic mutation recorder.
+    """Instala um registrador de mutações de curta duração, genérico para qualquer página.
 
-    The collector is deliberately framework-agnostic. It records visible text
-    from changed nodes and their nearby visible ancestors so feedback rendered
-    by Angular Material/CDK is captured even when the message is inserted into
-    an existing overlay container instead of arriving as a new top-level node.
+    O coletor é independente de framework de propósito. Registra o texto visível dos nós
+    alterados e de seus ancestrais visíveis próximos, de modo que o retorno renderizado
+    pelo Angular Material/CDK seja capturado mesmo quando a mensagem é inserida em um
+    contêiner de sobreposição existente, em vez de chegar como um novo nó de nível
+    superior.
     """
     try:
         await page.evaluate("""
@@ -194,10 +195,10 @@ async def _install_mutation_observer(page: Page) -> None:
                     for (const record of records) {
                         captureContext(record.target);
 
-                        // Some Angular Material feedback is revealed by a class
-                        // or style transition on an already-mounted overlay node.
-                        // Capture the current visible document text as a bounded
-                        // supplemental signal whenever the DOM changes.
+                        // Parte do retorno do Angular Material aparece por uma
+                        // transição de classe ou estilo em um nó de sobreposição já
+                        // montado. Captura o texto visível atual do documento, de forma
+                        // limitada, como sinal suplementar sempre que o DOM muda.
                         if (document.body) {
                             push(document.body.innerText || document.body.textContent);
                         }
@@ -246,13 +247,12 @@ async def _collect_mutation_text(page: Page) -> list[str]:
 
 
 async def _post_action_settle(page: Page, kind: str) -> None:
-    """Apply only the synchronization appropriate to the completed action.
+    """Aplica apenas a sincronização adequada à ação concluída.
 
-    Scenario WAIT actions are already explicit synchronization points and must
-    not be followed by another load/readiness wait. For navigation-like
-    actions, allow a short DOM-ready window; for ordinary interactions, one
-    render turn is enough. This keeps observation from consuming the action's
-    timeout budget.
+    As ações WAIT do cenário já são pontos de sincronização explícitos e não devem ser
+    seguidas de outra espera de carga ou prontidão. Para ações parecidas com navegação,
+    permite uma curta janela até o DOM ficar pronto; para interações comuns, um ciclo de
+    renderização basta. Assim a observação não consome o orçamento de tempo da ação.
     """
     if kind == "WAIT":
         return
@@ -285,9 +285,9 @@ async def execute(page: Page, action: dict) -> ActionResult:
             route = str(action["route"])
             target_url = f"{settings.base_url}{route}"
 
-            # Juice Shop is an Angular SPA. For hash routes, avoid a full
-            # document navigation: network activity is not the navigation
-            # condition and can cause false Playwright timeouts.
+            # O Juice Shop é uma SPA em Angular. Para rotas com hash, evita uma
+            # navegação completa do documento: a atividade de rede não é a condição de
+            # navegação e pode causar timeouts falsos no Playwright.
             app_origin = settings.base_url.rstrip("/")
             current_origin = page.url.split("#", 1)[0].rstrip("/")
             if route.startswith("/#") and current_origin == app_origin:
@@ -307,10 +307,9 @@ async def execute(page: Page, action: dict) -> ActionResult:
             target = action.get("target", {})
 
             if action.get("expect_new_page"):
-                # "External outcome" is deliberately broader than "new tab":
-                # browser actions may yield a popup, a download, or a current
-                # page navigation. Observe all three without changing the UI
-                # action itself.
+                # "Resultado externo" é de propósito mais amplo que "nova aba": ações do
+                # navegador podem gerar um popup, um download ou uma navegação na
+                # própria página. Observa os três sem alterar a ação de interface em si.
                 original_url = page.url
                 pages_before = set(page.context.pages)
                 downloads: list = []
@@ -342,8 +341,8 @@ async def execute(page: Page, action: dict) -> ActionResult:
                         if candidate not in pages_before
                     ]
                     if pdf_responses:
-                        # Prefer an observed PDF response over unrelated popups
-                        # (for example a help/tutorial tab opened by the UI).
+                        # Prefere uma resposta PDF observada a popups sem relação (por
+                        # exemplo, uma aba de ajuda ou tutorial aberta pela interface).
                         action["_new_page_url"] = pdf_responses[-1].url
                     elif new_pages:
                         new_page = new_pages[-1]
@@ -357,18 +356,17 @@ async def execute(page: Page, action: dict) -> ActionResult:
                         await new_page.wait_for_timeout(150)
                         action["_new_page_url"] = new_page.url
                     elif downloads:
-                        # Download URLs are real browser-observable outcomes
-                        # and are valid evidence even when Chromium never opens
-                        # a PDF in a separate tab.
+                        # URLs de download são resultados reais, observáveis pelo
+                        # navegador, e são evidência válida mesmo quando o Chromium
+                        # nunca abre um PDF em outra aba.
                         action["_new_page_url"] = downloads[-1].url
                         action["_download_filename"] = downloads[-1].suggested_filename
                     elif page.url != original_url:
                         action["_new_page_url"] = page.url
                     else:
-                        # Do not manufacture a navigation. Keep the click
-                        # successful and let the scenario validator decide
-                        # whether its declared observable outcome was actually
-                        # satisfied.
+                        # Não fabrica uma navegação. Mantém o clique como bem-sucedido e
+                        # deixa o validador do cenário decidir se o resultado observável
+                        # declarado foi de fato atendido.
                         action["_external_outcome_observed"] = False
                 finally:
                     try:
@@ -383,10 +381,11 @@ async def execute(page: Page, action: dict) -> ActionResult:
                 await click_target(page, target)
 
         elif kind == "CLICK_ALL":
-            # Repeated UI mutation (for example, removing every basket item).
-            # Resolve the live control directly so Angular re-renders cannot
-            # make a previously resolved Locator stale or consume the action
-            # timeout while searching a large semantic candidate set.
+            # Mutação repetida da interface (por exemplo, remover todos os itens da
+            # cesta). Resolve o controle atual diretamente, para que as novas
+            # renderizações do Angular não deixem um Locator já resolvido obsoleto nem
+            # consumam o timeout da ação procurando em um grande conjunto de candidatos
+            # semânticos.
             max_clicks = max(1, min(int(action.get("max_clicks", 20)), 100))
             target = action.get("target", {})
             wanted = str(
@@ -448,12 +447,12 @@ async def execute(page: Page, action: dict) -> ActionResult:
                                 const semanticMatches = (value, wanted) => {
                                     if (value.includes(wanted)) return true;
 
-                                    // The basket UI exposes the remove action as
-                                    // a trash icon without an accessible text
-                                    // label. Keep the mapping semantic and
-                                    // generic so CLICK_ALL can recover from
-                                    // icon-only controls without using a
-                                    // scenario-specific selector.
+                                    // A interface da cesta expõe a ação de remover como
+                                    // um ícone de lixeira sem rótulo de texto
+                                    // acessível. Mantém o mapeamento semântico e
+                                    // genérico, para que CLICK_ALL se recupere de
+                                    // controles só com ícone sem usar um seletor
+                                    // específico de cenário.
                                     const aliases = {
                                         remove: ["delete", "trash", "trash-alt"],
                                         delete: ["remove", "trash", "trash-alt"],
@@ -465,9 +464,10 @@ async def execute(page: Page, action: dict) -> ActionResult:
                                     );
                                 };
 
-                                // Inspect both interactive hosts and descendants
-                                // such as icon elements. When the label is exposed
-                                // by a child icon, click its nearest real control.
+                                // Inspeciona tanto os hosts interativos quanto os
+                                // descendentes, como elementos de ícone. Quando o
+                                // rótulo é exposto por um ícone filho, clica no
+                                // controle real mais próximo.
                                 const nodes = Array.from(
                                     document.querySelectorAll(
                                         "button,a,[role='button'],[role='link'],"
@@ -475,12 +475,13 @@ async def execute(page: Page, action: dict) -> ActionResult:
                                     )
                                 );
 
-                                // Some Angular Material controls expose no text or
-                                // accessible name at all. For a removal target,
-                                // the actionable host can still be identified by
-                                // a descendant icon whose class semantically means
-                                // trash/delete. This is resolved from the live DOM,
-                                // not from a scenario-specific CSS path.
+                                // Alguns controles do Angular Material não expõem
+                                // nenhum texto nem nome acessível. Para um alvo de
+                                // remoção, o host acionável ainda pode ser identificado
+                                // por um ícone descendente cuja classe significa
+                                // semanticamente lixeira ou exclusão. Isso é resolvido
+                                // a partir do DOM atual, e não de um caminho CSS
+                                // específico de cenário.
                                 if (
                                     ["remove", "delete", "trash", "trash-alt"].includes(wanted)
                                 ) {
@@ -576,9 +577,10 @@ async def execute(page: Page, action: dict) -> ActionResult:
         elif kind == "FILL":
             locator = None
 
-            # Angular pages can expose the route before the form controls have
-            # finished rendering. Resolve generically with a short retry window
-            # instead of baking page/scenario-specific waits into the scenarios.
+            # As páginas do Angular podem expor a rota antes de os controles do
+            # formulário terminarem de renderizar. Resolve de forma genérica, com uma
+            # curta janela de novas tentativas, em vez de embutir esperas específicas de
+            # página ou cenário nos cenários.
             for attempt in range(40):
                 locator = await resolve(page, action.get("target", {}))
                 if locator is not None:
@@ -596,9 +598,10 @@ async def execute(page: Page, action: dict) -> ActionResult:
                     break
                 except Exception as exc:
                     fill_error = exc
-                    # Angular can replace a form control during change detection.
-                    # Re-resolve the same semantic target before retrying instead
-                    # of keeping a stale Locator instance.
+                    # O Angular pode substituir um controle de formulário durante a
+                    # detecção de mudanças. Resolve de novo o mesmo alvo semântico antes
+                    # de tentar outra vez, em vez de manter uma instância de Locator
+                    # obsoleta.
                     if attempt < 2:
                         await page.wait_for_timeout(120)
                         fresh = await resolve(
@@ -704,10 +707,10 @@ async def execute(page: Page, action: dict) -> ActionResult:
                 except Exception:
                     checked = False
 
-                # Angular Material radios may expose the selected state on
-                # the host class or on the hidden native input instead of
-                # aria-checked. Read all semantic representations before
-                # declaring the control unselected.
+                # Os radios do Angular Material podem expor o estado selecionado na
+                # classe do elemento host ou no input nativo oculto, em vez de
+                # aria-checked. Lê todas as representações semânticas antes de declarar
+                # o controle como não selecionado.
                 if not checked:
                     try:
                         classes = (
@@ -741,23 +744,22 @@ async def execute(page: Page, action: dict) -> ActionResult:
     except Exception as exc:
         error = str(exc)
 
-    # Capture transient evidence before stability can erase it. In addition
-    # to semantic UI snapshots, a short-lived MutationObserver records text
-    # that appeared and disappeared between snapshots.
+    # Captura a evidência transitória antes que a estabilização possa apagá-la. Além dos
+    # instantâneos semânticos da interface, um MutationObserver de curta duração
+    # registra o texto que apareceu e sumiu entre os instantâneos.
     immediate_states: list[UIState] = []
     first_after = await _safe_observe(page, before)
     immediate_states.append(first_after)
 
-    # WAIT is already a deliberate synchronization point. Keep evidence
-    # collection lightweight for it; other actions retain the short transient
-    # capture window needed for snackbars/toasts and Angular feedback.
-    # Capture a little longer for interaction actions because Angular/Material
-    # feedback can be rendered asynchronously after the click event. WAIT is
-    # already an explicit synchronization primitive, so it remains lightweight.
-    # This is intentionally generic: no scenario or message text is special-cased.
-    # Keep the evidence window bounded, but long enough to cover asynchronous
-    # Angular/Material feedback that is rendered after the initiating click.
-    # This is an observation budget, not an action timeout.
+    # WAIT já é um ponto de sincronização deliberado e explícito, então a coleta de
+    # evidência fica leve para ele. As demais ações mantêm a curta janela de captura
+    # transitória necessária para snackbars, toasts e o retorno do Angular. Para ações
+    # de interação a captura dura um pouco mais, porque o retorno do Angular/Material
+    # pode ser renderizado de forma assíncrona depois do evento de clique. Isso é
+    # genérico de propósito: nenhum cenário nem texto de mensagem recebe tratamento
+    # especial. A janela de evidência é limitada, mas longa o bastante para cobrir o
+    # retorno assíncrono renderizado após o clique inicial. É um orçamento de
+    # observação, e não um timeout de ação.
     transient_window = 0.08 if kind == "WAIT" else 1.5
     transient_deadline = monotonic() + transient_window
     while monotonic() < transient_deadline:
@@ -802,8 +804,8 @@ async def execute(page: Page, action: dict) -> ActionResult:
             + " | ".join(transient_messages[:5])
         )
     elif transient_text:
-        # Keep a compact transient-text signal for feedback rendered outside
-        # the standard alert/snackbar selectors.
+        # Mantém um sinal compacto de texto transitório para o retorno renderizado fora
+        # dos seletores padrão de alerta e snackbar.
         observed = (
             observed + " "
             + "Texto observado durante a ação: "

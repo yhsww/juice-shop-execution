@@ -107,7 +107,7 @@ As dependências estão declaradas em `requirements.txt`.
 ## 4. Estrutura principal
 
 ```text
-juice-shop-execution/
+juice-shop-scenario-runner/
 ├── domain/                  # Regras puras: modelos, validação, status, saneamento de texto
 ├── application/             # Casos de uso: executar cenários, gerar textos (+ portas)
 ├── infrastructure/          # Playwright, rede/HAR, LLM, arquivos, DOCX/CSV, Docker
@@ -158,8 +158,8 @@ docker compose version
 ### 6.1 Clonar o repositório
 
 ```powershell
-git clone https://github.com/yhsww/juice-shop-execution.git
-cd juice-shop-execution
+git clone https://github.com/yhsww/juice-shop-scenario-runner.git
+cd juice-shop-scenario-runner
 git pull --ff-only origin main
 ```
 
