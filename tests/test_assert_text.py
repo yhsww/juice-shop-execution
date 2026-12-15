@@ -1,4 +1,4 @@
-from automation.executor import text_mismatch
+from infrastructure.browser.executor import text_mismatch
 
 
 def test_text_mismatch_reports_missing_and_unexpected_text():

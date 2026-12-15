@@ -1,6 +1,10 @@
 from pathlib import Path
 
-from automation.runner import load_scenarios
+from infrastructure.storage.scenario_repository import JsonScenarioRepository
+
+
+def load_scenarios(folder):
+    return JsonScenarioRepository(folder).load_all()
 
 
 def test_scenario_inventory_is_complete_and_unique():
@@ -35,7 +39,7 @@ def test_alternative_scenarios_declare_access_state_and_flow_type():
 
 
 def test_explicit_auth_mode_overrides_domain_heuristic():
-    from automation.preconditions import needs_authentication
+    from infrastructure.browser.preconditions import needs_authentication
 
     # CHK/PER são autenticados pela heurística; "none" precisa vencer.
     assert needs_authentication({"domain": "CHK", "auth": "none", "actions": []}) is False
@@ -46,16 +50,13 @@ def test_explicit_auth_mode_overrides_domain_heuristic():
     assert needs_authentication({"domain": "CAT", "precondition": "", "actions": [{"route": "/#/"}]}) is False
 
 
-def test_reporting_loads_every_catalog_file():
-    from reporting.docx_generator import load_scenarios as docx_load
-    from reporting.humanizer import load_catalog
-
+def test_repository_loads_every_catalog_file():
     folder = Path(__file__).resolve().parents[1] / "scenarios"
-    assert len(docx_load(folder)) == len(load_catalog(folder)) == 140
+    assert len(JsonScenarioRepository(folder).load_all()) == 140
 
 
 def test_docx_lists_each_domain_in_numeric_order():
-    from reporting.docx_generator import load_scenarios, scenario_order
+    from domain.ordering import scenario_order
 
     catalog = load_scenarios(Path(__file__).resolve().parents[1] / "scenarios")
     for domain in {s["domain"] for s in catalog}:

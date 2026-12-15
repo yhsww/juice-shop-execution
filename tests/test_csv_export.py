@@ -1,6 +1,6 @@
 import csv
 
-from reporting.csv_export import STEP_COLUMNS, SCENARIO_COLUMNS, build_rows, write_csv
+from infrastructure.reports.csv_writer import STEP_COLUMNS, SCENARIO_COLUMNS, build_rows, write_csv
 
 SCENARIO = {"id": "CEN-CAR-02", "domain": "CAR", "name": "Adicionar; remover", "actor": "Cliente",
             "precondition": "p", "flow": "f", "data": "d"}

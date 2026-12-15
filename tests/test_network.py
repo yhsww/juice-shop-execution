@@ -1,6 +1,6 @@
 import json
 
-from automation.network import (
+from infrastructure.network.recorder import (
     NetworkRecorder,
     assign_step,
     is_api_call,

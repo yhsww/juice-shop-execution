@@ -1,4 +1,4 @@
-from automation.observer import UIState, meaningful_change
+from domain.ui_state import UIState, meaningful_change
 
 
 def test_url_change_is_meaningful():

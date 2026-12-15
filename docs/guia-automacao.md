@@ -108,13 +108,20 @@ As dependências estão declaradas em `requirements.txt`.
 
 ```text
 juice-shop-execution/
-├── automation/              # Executor e ações funcionais
-├── reporting/               # Evidências, humanização e relatórios
-│   └── llm/                 # Cliente e prompts da LLM
+├── domain/                  # Regras puras: modelos, validação, status, saneamento de texto
+├── application/             # Casos de uso: executar cenários, gerar textos (+ portas)
+├── infrastructure/          # Playwright, rede/HAR, LLM, arquivos, DOCX/CSV, Docker
+│   ├── browser/             # Sessão, localizador, ações, observador, pré-condições
+│   ├── network/             # Coleta do tráfego de API (HAR)
+│   ├── llm/                 # Cliente e prompt do modelo de linguagem
+│   ├── storage/             # Leitura do catálogo e gravação de evidências e textos
+│   └── reports/             # Ficha em Markdown, DOCX e CSV
+├── interfaces/cli/          # Comandos de linha de comando
+├── config/                  # Configurações lidas do .env
 ├── scenarios/               # Catálogos (78 base + 62 complementares)
 ├── tools/                   # Gerador dos cenários complementares
-├── docs/                    # Fichas geradas dos cenários complementares
-├── tests/                   # Testes automatizados do projeto
+├── docs/                    # Documentação do projeto
+├── tests/                   # Testes automatizados
 ├── juice-shop/              # Docker Compose da aplicação alvo
 ├── reports/
 │   ├── executions/          # Evidências das execuções (JSON, MD, PNG, HAR)
@@ -318,17 +325,17 @@ O provedor e o modelo são definidos no `.env` (`REPORTING_LLM_PROVIDER`, `CLAUD
 
 | Comando | O que faz |
 |---|---|
-| `python -m reporting.humanizer --all` | humaniza só o que falta; textos existentes são reaproveitados sem custo |
-| `python -m reporting.humanizer --scenario CEN-XXX-NN --force` | regera um cenário (ex.: depois de reexecutá-lo) |
-| `python -m reporting.humanizer --all --refresh-stale` | regera só os cuja evidência ou modelo mudou |
-| `python -m reporting.humanizer --all --force` | regera todos (cobra de novo) |
+| `python -m interfaces.cli.humanize --all` | humaniza só o que falta; textos existentes são reaproveitados sem custo |
+| `python -m interfaces.cli.humanize --scenario CEN-XXX-NN --force` | regera um cenário (ex.: depois de reexecutá-lo) |
+| `python -m interfaces.cli.humanize --all --refresh-stale` | regera só os cuja evidência ou modelo mudou |
+| `python -m interfaces.cli.humanize --all --force` | regera todos (cobra de novo) |
 
 **Impressão digital e reaproveitamento.** Cada texto guarda `fingerprint`, `provider`, `model`, `prompt_sha` e `generated_at`. A impressão digital cobre o catálogo, a evidência textual preparada (sem os relatórios brutos), o provedor, o modelo e o hash do prompt. Ela não depende de caminhos da máquina. Por isso, `--refresh-stale` marca como desatualizados os textos gerados antes dessa mudança: hoje são todos os 140, e regerar custa uma chamada por cenário. O `--all` comum continua reaproveitando sem chamar a API.
 
 ## 12. Gerar os relatórios DOCX
 
 ```powershell
-python -m reporting.docx_generator
+python -m interfaces.cli.export_docx
 ```
 
 Monta os DOCX a partir das evidências e dos textos da LLM já gravados em `reports/humanized/`. O gerador não chama a API nem cria texto próprio: se faltar o texto de algum cenário ou passo, ele para e lista o que falta. Dentro de cada documento os cenários ficam agrupados por domínio e em ordem numérica (CHK-01, CHK-02 … CHK-44).
@@ -342,7 +349,7 @@ O gerador sempre grava os 7 arquivos; por isso não use `--scenario` para atuali
 ### Exportar para CSV
 
 ```powershell
-python -m reporting.csv_export
+python -m interfaces.cli.export_csv
 ```
 
 Gera em `reports/csv/`, sem executar cenários nem chamar a LLM:
@@ -399,19 +406,19 @@ Esperado: `[summary] 140/140 cenários aprovados; 0 com falha.`
 2. Humanizar (só o que falta):
 
 ```powershell
-python -m reporting.humanizer --all
+python -m interfaces.cli.humanize --all
 ```
 
 3. Gerar os DOCX:
 
 ```powershell
-python -m reporting.docx_generator
+python -m interfaces.cli.export_docx
 ```
 
 4. Exportar os CSV:
 
 ```powershell
-python -m reporting.csv_export
+python -m interfaces.cli.export_csv
 ```
 
 ## 15. Testes do projeto

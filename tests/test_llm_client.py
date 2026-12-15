@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from reporting.llm import client
+from infrastructure.llm import client
 
 VALID = {
     "flow": "f", "precondition": "p", "observed_result": "o",

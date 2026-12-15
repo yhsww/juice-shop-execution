@@ -21,7 +21,7 @@ Atualizado em 2026-12-03, com base na versão mais recente do repositório `juic
 |---|---|---|---|---|
 | 1 | Aplicar e apresentar um piloto bem estruturado | Parcial | Execução completa dos 140 cenários (140/140, 28/11), relatórios DOCX e CSV | Protocolo escrito do piloto (objetivo, amostra, critério de sucesso) e piloto da avaliação humana no site de revisão |
 | 2 | Qual modelo e por quê | Parcial | `claude-sonnet-5` gerou os 140 textos; o papel do modelo é só redigir; o código aceita outros provedores | Justificar a escolha do modelo frente às alternativas e registrar a versão e a data de uso |
-| 3 | Qual o prompt | Resolvida | Prompt de sistema versionado (`reporting/llm/prompt.py`, versão 4) e impressão digital por texto | Levar o prompt para o texto da metodologia ou para um apêndice |
+| 3 | Qual o prompt | Resolvida | Prompt de sistema versionado (`infrastructure/llm/prompt.py`, versão 4) e impressão digital por texto | Levar o prompt para o texto da metodologia ou para um apêndice |
 | 4 | Como foi feito | Resolvida | Guia da automação: catálogo → execução → evidências → humanização → DOCX/CSV, com rastreabilidade | Nada essencial |
 | 5 | Ambiente | Resolvida, com ressalvas | Imagem fixada v20.3.0, Compose, `.env.example`, dependências declaradas | Registrar as versões efetivas usadas na execução (Python, Playwright, Chromium, máquina). Os documentos citam Python 3.12+ |
 | 6 | Justificar a avaliação e treinar os avaliadores | Parcial | Revisão cega A/B, moderação, veredito em três níveis, concordância percentual, auditoria | Justificar o critério e a escala do veredito, escrever o guia do avaliador, fazer o treino e a calibração com exemplos, executar a avaliação e reportar a concordância percentual |
