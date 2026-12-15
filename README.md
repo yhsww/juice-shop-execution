@@ -113,9 +113,6 @@ Pastas de dados e apoio:
 ## Documentação
 
 - [Guia da automação](docs/guia-automacao.md): configuração, formato das evidências e opções dos comandos.
-- [Fichas dos cenários complementares](docs/fichas_cenarios_alternativos.md).
-- [Seção de método](docs/metodo-verificacao-automatizada.tex): verificação automatizada e papel dos avaliadores.
-- [Estado da pesquisa](docs/relatorio-estado.md): itens resolvidos e pendentes.
 
 A avaliação humana dos textos usa um site auxiliar, mantido em [juice-shop-review](https://github.com/yhsww/juice-shop-review), que lê os resultados deste repositório.
 
