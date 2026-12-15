@@ -1,4 +1,4 @@
-# Juice Shop Execution
+# Juice Shop Scenario Runner
 
 Automação de testes funcionais do **OWASP Juice Shop** com execução na interface real, coleta de evidências, humanização opcional por LLM e geração de relatórios DOCX.
 
