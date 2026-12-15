@@ -57,8 +57,6 @@ O arquivo `scenarios/scenarios_alternativos.json` é gerado por `tools/gerar_cen
 python tools/gerar_cenarios_alternativos.py
 ```
 
-O gerador também grava as fichas no template da Etapa 1 em `docs/fichas_cenarios_alternativos.md`.
-
 Cada cenário complementar traz campos extras:
 
 | Campo | Significado |

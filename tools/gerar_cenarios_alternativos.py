@@ -1,13 +1,12 @@
 """Gera o catálogo de cenários complementares (alternativos) no formato do repositório
-juice-shop-scenario-runner e as fichas em Markdown no template da Etapa 1 (AMBOLS)."""
+juice-shop-scenario-runner."""
 import json
 from pathlib import Path
 
 # Uso: python tools/gerar_cenarios_alternativos.py
-# Gera scenarios/scenarios_alternativos.json e docs/fichas_cenarios_alternativos.md.
+# Gera scenarios/scenarios_alternativos.json.
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "scenarios" / "scenarios_alternativos.json"
-FICHAS = ROOT / "docs" / "fichas_cenarios_alternativos.md"
 
 # ---------- helpers de ação (mesmo vocabulário do executor existente) ----------
 def nav(r): return {"type": "NAVIGATE", "route": r}
@@ -578,64 +577,3 @@ assert len(ids) == len(set(ids)), "IDs duplicados"
 CATALOG.write_text(
     json.dumps({"scenarios": S}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(len(S), "cenários")
-
-# ------------------------------ fichas em Markdown ------------------------------
-def describe(a):
-    t = a["type"]; tg = a.get("target") or {}
-    alvo = tg.get("name") or tg.get("label") or tg.get("text") or tg.get("css") or ""
-    return {
-        "NAVIGATE": (f"Abrir a rota {a.get('route')}", ""),
-        "FILL": (f"Preencher '{alvo}'", a.get("value", "")),
-        "SELECT": (f"Selecionar em '{alvo}'", a.get("value", "")),
-        "CLICK": (f"Clicar em '{alvo}'", ""),
-        "CLICK_ALL": (f"Clicar em todos os '{alvo}'", ""),
-        "PRESS": (f"Pressionar {a.get('key')} em '{alvo}'", ""),
-        "ASSERT_TEXT": ("Conferir o texto da tela", "; ".join(a.get("contains", []) + [f"sem {t}" for t in a.get("not_contains", [])])),
-        "ASSERT_DISABLED": (f"Verificar que '{alvo}' está desabilitado", ""),
-        "ASSERT_ENABLED": (f"Verificar que '{alvo}' está habilitado", ""),
-        "WAIT": (None, None),
-    }[t]
-
-def cell(v): return str(v).replace("|", "\\|").replace("\n", " ")
-
-DOM = {"IDT": "IDT (Gestão de Identidade e Usuários)", "CAT": "CAT (Catálogo de Produtos)", "CAR": "CAR (Carrinho de Compras)",
-       "CHK": "CHK (Checkout e Pedidos)", "PER": "PER (Gestão de Perfil)", "ADM": "ADM (Administração)"}
-md = []
-for d in ["IDT", "CAT", "CAR", "CHK", "PER", "ADM"]:
-    md.append(f"\n## {DOM[d]}\n")
-    for s in [x for x in S if x["domain"] == d]:
-        exp = s["expected"]
-        crit = "; ".join(
-            ([f"URL contém `{exp['url_contains']}`"] if exp.get("url_contains") else [])
-            + [f"texto contém `{t}`" for t in exp.get("text_contains", [])]
-            + [f"texto NÃO contém `{t}`" for t in exp.get("text_not_contains", [])])
-        md.append(f"### {s['id']} — {s['name']}\n")
-        md.append("| Campo | Valor |\n|---|---|")
-        for k, v in [("ID do cenário", s["id"]), ("Domínio", DOM[d]), ("Nome do cenário", s["name"]), ("Ator", s["actor"]),
-                     ("Fluxo", s["flow_type"]), ("Cenário de origem", s["base_scenario"]),
-                     ("Pré-condição (estado inicial)", s["precondition"]),
-                     ("Resultado esperado (critério verificável)", f"{crit} — confiança: **{s['expected_confidence']}**"),
-                     ("Resultado observado (mudança de estado)", "_preencher na execução_"),
-                     ("Mensagens exibidas ao usuário", "_preencher na execução_"),
-                     ("Dados manipulados", s["data"]), ("Coerente com loja de sucos?", s["coherent"]),
-                     ("Justificativa", s["justification"]), ("Requisito candidato (opcional)", s["requirement"]),
-                     ("Escopo", s["scope"]), ("Status de execução", s["execution_status"])]:
-            md.append(f"| {k} | {cell(v)} |")
-        if s["note"]:
-            md.append(f"\n> Observação: {s['note']}")
-        md.append("\n| # | Ação do usuário | Dados informados | Resposta da interface |\n|---|---|---|---|")
-        n = 0
-        for a in s["actions"]:
-            act, dado = describe(a)
-            if act is None: continue
-            n += 1
-            md.append(f"| {n} | {cell(act)} | {cell(dado)} | _preencher_ |")
-        md.append("")
-FICHAS.parent.mkdir(parents=True, exist_ok=True)
-FICHAS.write_text(
-    "# Fichas dos cenários complementares (Etapa 1 — AMBOLS)\n\n"
-    "Gerado por `tools/gerar_cenarios_alternativos.py`. Os campos de resultado "
-    "observado são preenchidos a partir das evidências em `reports/executions/`.\n"
-    + "\n".join(md),
-    encoding="utf-8",
-)
