@@ -26,6 +26,23 @@ cenários (JSON) → execução (Playwright) → evidências → texto (LLM) →
 - Docker, para executar o Juice Shop
 - Chave de API do provedor de modelo, apenas para gerar textos (opcional)
 
+### Versões das tecnologias
+
+Versões declaradas no repositório (`requirements.txt`, `juice-shop/docker-compose.yml` e `.github/workflows/tests.yml`).
+
+| Tecnologia | Versão | Onde está fixada |
+|---|---|---|
+| Python | 3.12 | GitHub Actions (mínimo suportado) |
+| [Playwright](https://playwright.dev/python/) | 1.65.0 | `requirements.txt` |
+| [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) | v20.3.0 | `docker-compose.yml` (imagem `bkimminich/juice-shop:v20.3.0`) |
+| anthropic (SDK) | 2.14.0 | `requirements.txt` |
+| openai (SDK) | 3.59.0 | `requirements.txt` |
+| python-docx | `>=1.1,<2` | `requirements.txt` (faixa) |
+| python-dotenv | `>=1.1,<2` | `requirements.txt` (faixa) |
+| pytest | `>=8.3,<9` | `requirements.txt` (faixa) |
+
+Na integração contínua: `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-python@v5` e `actions/upload-artifact@v4`.
+
 ## Instalação
 
 ```bash
